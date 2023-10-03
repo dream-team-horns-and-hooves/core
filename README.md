@@ -1,1 +1,1 @@
-##Core package for VideoEditor
+## Core package for VideoEditor

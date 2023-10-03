@@ -1,0 +1,1 @@
+export { VideoTrackDecoder } from './VideoTrackDecoder';

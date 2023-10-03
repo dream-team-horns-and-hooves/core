@@ -1,0 +1,162 @@
+input[type="file"] {
+  position: absolute;
+  width: 0;
+  height: 0;
+  appearance: none;
+  visibility: hidden;
+}
+
+.page {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+.page__wrapper {
+  height: 100%;
+  display: grid;
+  grid-template-rows: repeat(12, 1fr);
+}
+
+.preview {
+  display: flex;
+  grid-row-start: 1;
+  grid-row-end: 5;
+  padding: 16px;
+}
+
+.preview__wrapper {
+  position: relative;
+  flex-grow: 1;
+  background-color: gray;
+  border-radius: 8px;
+}
+
+.tools {
+  display: flex;
+  background-color: blueviolet;
+}
+
+.tools__wrapper {
+  flex-grow: 1;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+}
+
+.timelines {
+  grid-row-start: 6;
+  grid-row-end: 12;
+  background-color: tomato;
+}
+
+.timelines__children {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+}
+
+.controls {
+  grid-row-start: 12;
+  grid-row-end: 13;
+  background-color: blue;
+}
+
+.controls__wrapper {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filters {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .page__wrapper {
+    grid-template-columns: repeat(12, 1fr);
+  }
+
+  .preview {
+    grid-column-start: 3;
+    grid-column-end: 10;
+    background-color: black;
+  }
+
+  .controls {
+    grid-row-start: 5;
+    grid-row-end: 6;
+    grid-column-start: 3;
+    grid-column-end: 10;
+    background-color: blue;
+  }
+
+  .tools {
+    grid-column-start: 3;
+    grid-column-end: 10;
+  }
+
+  .timelines {
+    grid-column-start: 3;
+    grid-column-end: 10;
+
+    background-color: tomato;
+  }
+
+  .filters {
+    display: block;
+    grid-row-start: 1;
+    grid-row-end: 13;
+    grid-column-start: 10;
+    grid-column-end: 13;
+    background-color: gray;
+  }
+}
+
+.import-control {
+  display: block;
+  padding: 6px 8px;
+
+  background-color: transparent;
+  border: 1px solid blue;
+}
+
+.preview-canvas {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+  Классы для тестового компонента VideoBlock
+*/
+.video-block {
+  width: 50%;
+  height: 200px;
+}
+
+.video-block__info {
+  margin: 8px 0;
+  padding: 2px 8px;
+  border: 1px solid black;
+  border-radius: 4px;
+}
+
+.video-block__preview {
+  height: 200px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.video-block__preview img {
+  width: 100%;
+  height: 100%;
+}
