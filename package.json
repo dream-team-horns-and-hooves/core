@@ -1,11 +1,10 @@
 {
-    "name": "@simple-video-editor/core",
+    "name": "@dream-team-horns-and-hooves/core",
     "version": "0.1.0",
     "description": "Core package for VideoEditor",
     "main": "lib/index.js",
-    "files": [
-        "lib"
-    ],
+    "private": false,
+    "files": ["lib"],
     "scripts": {
         "dev": "webpack serve --env port=3000",
         "build": "npm run clear && tsc -p ./tsconfig.json && tsc-alias",
@@ -56,12 +55,5 @@
         "axios": "^1.5.0",
         "mp4box": "^0.5.2"
     },
-    "moduleFileExtensions": [
-        "ts",
-        "tsx",
-        "js",
-        "jsx",
-        "json",
-        "node"
-    ]
+    "moduleFileExtensions": ["ts", "tsx", "js", "jsx", "json", "node"]
 }
