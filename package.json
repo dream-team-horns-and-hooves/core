@@ -13,6 +13,7 @@
         "build:dev": "webpack --env mode=development",
         "lint:ts": "tsc --noEmit",
         "clear": "rimraf ./lib",
+        "test:build": "npm i && npm run build",
         "prettify": "prettier --write \"src/**/*.ts\"",
         "test:unit": "jest --config ./config/jest/jest.config.ts"
     },
