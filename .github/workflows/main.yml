@@ -17,14 +17,14 @@ jobs:
         uses: actions/setup-node@v1
         with:
           node-version: ${{ matrix.node-version }}
+          registry-url: https://npm.pkg.github.com/
+          scope: "@dream-team-horns-and-hooves"
       - name: install modules
         run: npm install
       - name: build production project
         run: npm run build
-      - name: Login to GitHub Packages
-        run: |
-          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" > ~/.npmrc
-          npm login --scope=@dream-team-horns-and-hooves --registry=https://npm.pkg.github.com
       - name: Publish to GitHub Packages
-        run: npm publish
+        run: npm publish 
+        env: 
+          NODE_AUTH_TOKEN: ${{secrets.GITHUB_TOKEN}}
           
