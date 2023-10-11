@@ -15,11 +15,13 @@ export class FileController {
     async addFile(file: File) {
         try {
             const fileBuffer = await FileController.readFileAsBuffer(file);
-            if (file.type === supportedFileTypes.videoMp4) {
+            // if (file.type === supportedFileTypes.videoMp4) {
                 const videoFileController = new VideoFileController(this.store);
                 videoFileController.add(fileBuffer);
-            }
-        } catch {}
+            // }
+        } catch(e) {
+            console.log(e)
+        }
     }
 
     static readFileAsBuffer(file: File): Promise<ArrayBuffer> {

@@ -6,7 +6,7 @@
     "target": "ES2020",
     "allowJs": true,
     "moduleResolution": "node",
-     "experimentalDecorators": true,
+    "experimentalDecorators": true,
     "esModuleInterop": true, // позволяет работать с пакетами которые используют common js
     "allowSyntheticDefaultImports": true, // поддержка дефолтных импортов из библиотек
     "baseUrl": ".",

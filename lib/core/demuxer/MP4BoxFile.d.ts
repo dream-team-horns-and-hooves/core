@@ -1,4 +1,4 @@
-import type { MP4Info, MP4Track, Trak } from 'mp4box';
+import type { MP4Info, Trak } from 'mp4box';
 import type { DemultiplexCallback, IMP4BoxFile } from '@/core/types/demuxer';
 /**
  * Представляет класс для работы с MP4-файлами с использованием библиотеки MP4Box.
@@ -37,9 +37,9 @@ export declare class MP4BoxFile implements IMP4BoxFile {
      */
     private onSamples;
     /**
-     * Выбирает трек для обработки.
+     * Выбирает трек для обработки по его ID.
      *
-     * @param {MP4Track} track - Выбранный трек.
+     * @param {number} trackId - ID трека.
      * @private
      */
     private selectTrack;
@@ -64,12 +64,12 @@ export declare class MP4BoxFile implements IMP4BoxFile {
      */
     releaseMemoryUpToSample(trackId: number, sampleNumber: number): void;
     /**
-     * Начинает обработку MP4-файла для указанного трека.
+     * Начинает обработку MP4-файла для указанного трека (по его ID).
      *
-     * @param {MP4Track} track - Трек, для которого начинается обработка.
+     * @param {number} trackId - ID трека, для которого начинается обработка.
      * @param {DemultiplexCallback} callback - Функция обратного вызова для получения данных samples.
      */
-    start(track: MP4Track, callback: DemultiplexCallback): void;
+    start(trackId: number, callback: DemultiplexCallback): void;
     /**
      * Останавливает обработку MP4-файла.
      */

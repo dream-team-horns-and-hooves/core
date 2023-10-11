@@ -1,4 +1,10 @@
 import type { MP4Sample } from 'mp4box';
+import { AudioTrackInfo, VideoTrackInfo } from '../demuxer';
+
+export interface MediaInfo {
+    video: VideoTrackInfo;
+    audio: AudioTrackInfo;
+}
 
 export interface DecodedVideoFrame {
     duration: number;
@@ -6,13 +12,36 @@ export interface DecodedVideoFrame {
     image: ImageBitmap;
 }
 
-export type VideoSample = MP4Sample;
+export type DecodedAudioFrame = AudioData;
 
-export interface SendedFrames {
-    value?: DecodedVideoFrame[];
+export type VideoSample = MP4Sample;
+export type AudioSample = MP4Sample;
+
+export interface DecodedFramesResult<T> {
+    value?: T[];
     done: boolean;
 }
 
-export interface VideoTrackDecoderOptions {
-    outputFramesSize?: number;
+export type DecodedVideoFramesResult = DecodedFramesResult<DecodedVideoFrame>;
+export type DecodedAudioFramesResult = DecodedFramesResult<DecodedAudioFrame>;
+
+export type DecodedVideoFramesResultFn = (result: DecodedVideoFramesResult) => void;
+export type DecodedAudioFramesResultFn = (result: DecodedAudioFramesResult) => void;
+
+export interface DecoderOptions {
+    outputVideoFramesSize?: number;
+    outputAudioFramesSize?: number;
+}
+
+export interface VideoDecoderOptions {
+    outputFramesSize?: DecoderOptions['outputVideoFramesSize'];
+}
+
+export interface AudioDecoderOptions {
+    outputFramesSize?: DecoderOptions['outputAudioFramesSize'];
+}
+
+export interface GettingSamplesStatus {
+    status: 'ok' | 'wrong';
+    message?: string;
 }

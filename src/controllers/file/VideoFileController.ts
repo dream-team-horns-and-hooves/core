@@ -57,16 +57,16 @@ export class VideoFileController {
      * @private
      */
     private registerEventListeners() {
-        this.video.emitter.on('video-initialized', info => {
-            this.element.showInfo(info);
-        });
+        // this.video.emitter.on('video-initialized', info => {
+        //     this.element.showInfo(info);
+        // });
 
-        this.video.emitter.on('preview-already', preview => {
-            this.element.showPreview(preview);
-        });
+        // this.video.emitter.on('preview-already', preview => {
+        //     this.element.showPreview(preview);
+        // });
 
-        this.video.emitter.on('process-completed', () => {
-            this.element.changeStatus();
-        });
+        // this.video.emitter.on('process-completed', () => {
+        //     this.element.changeStatus();
+        // });
     }
 }
