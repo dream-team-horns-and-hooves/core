@@ -1,6 +1,6 @@
 {
     "name": "@dream-team-horns-and-hooves/core",
-    "version": "0.2.1",
+    "version": "0.2.3",
     "description": "Core package for VideoEditor",
     "main": "lib/index.js",
     "types": "lib/index.d.ts",

@@ -1,14 +1,10 @@
 import { createPlayer } from '../player';
 
-import { FileController } from '../../controllers/file';
-
 const $fileInput = document.getElementById('file-input');
 const $playBtn = document.querySelector('.play-preview');
 const $previewContainer = document.querySelector('.preview__wrapper');
 
 function initialization() {
-    const fileController = new FileController();
-
     const videoPlayer = createPlayer();
     videoPlayer.mountTo($previewContainer);
 
@@ -21,7 +17,6 @@ function initialization() {
 
     async function readFile(event: Event) {
         const file = (event.target as HTMLInputElement).files[0];
-        fileController.addFile(file);
     }
 }
 
