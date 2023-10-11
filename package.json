@@ -5,9 +5,11 @@
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
     "private": false,
-    "files": ["lib/"],
+    "files": [
+        "lib/"
+    ],
     "scripts": {
-        "dev": "webpack serve --env port=3000",
+        "dev": "webpack serve --env port=8080",
         "build": "npm run clear && tsc -p ./tsconfig.json && tsc-alias",
         "build:watch": "npm run clear && tsc -p ./tsconfig.json && (concurrently \"tsc -p ./tsconfig.json -w\" \"tsc-alias -w\")",
         "build:dev": "webpack --env mode=development",
@@ -32,6 +34,7 @@
         "@babel/preset-env": "^7.22.15",
         "@babel/preset-typescript": "^7.22.15",
         "@jest/globals": "^29.6.4",
+        "@types/dom-webcodecs": "^0.1.8",
         "@types/node": "^20.5.9",
         "@types/webpack": "^5.28.2",
         "@types/webpack-dev-server": "^4.7.2",
@@ -56,7 +59,15 @@
     },
     "dependencies": {
         "axios": "^1.5.0",
+        "mp4-muxer": "^2.2.2",
         "mp4box": "^0.5.2"
     },
-    "moduleFileExtensions": ["ts", "tsx", "js", "jsx", "json", "node"]
+    "moduleFileExtensions": [
+        "ts",
+        "tsx",
+        "js",
+        "jsx",
+        "json",
+        "node"
+    ]
 }

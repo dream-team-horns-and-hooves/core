@@ -1,69 +1,59 @@
-import type { SendedFrames, VideoTrackDecoderOptions } from '../types/decoder';
+import { Demuxer } from '../demuxer';
+import { AbstractMediaTrackDecoder } from './AbstractMediaTrackDecoder';
+import type { DecodedVideoFrame, VideoDecoderOptions, GettingSamplesStatus } from '../types/decoder';
 import type { VideoTrackInfo } from '../types/demuxer';
-export declare class VideoTrackDecoder {
-    private demuxer;
+/**
+ * Класс `VideoTrackDecoder` представляет собой декодер видео-треков.
+ * Он наследует абстрактный класс `AbstractMediaTrackDecoder`.
+ */
+export declare class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFrame> {
     private decoder;
-    private emitter;
-    private frames;
-    private videoTrackInfo;
-    private outputFramesSize;
-    private samplesCount;
-    private decodedFramesCount;
-    private _sendFramesCallback;
-    constructor(options?: VideoTrackDecoderOptions);
+    private trackInfo;
     /**
-     * Инициализирует декодер с буфером видео.
-     * @param {ArrayBuffer} buffer - Буфер видео.
-     * @returns {Promise<VideoTrackInfo>} - Информация о видео-дорожке.
+     * Создает экземпляр класса `VideoTrackDecoder`.
+     *
+     * @param {Demuxer} demuxer - Объект demuxer, предоставляющий доступ к данным видео-трека.
+     * @param {VideoDecoderOptions} options - Дополнительные опции для настройки декодера видео.
      */
-    initializeWithBuffer(buffer: ArrayBuffer): Promise<VideoTrackInfo>;
+    constructor(demuxer: Demuxer, options?: VideoDecoderOptions);
     /**
-     * Регистрирует обработчик для получения фреймов.
-     * @param {(value: SendedFrames) => void} callback - Обработчик фреймов.
+     * Инициализирует декодер видео.
+     *
+     * @returns {Promise<void>} Promise, разрешающийся после инициализации декодера.
+     * @public
      */
-    onFrames(callback: (value: SendedFrames) => void): void;
+    initializeDecoder(): Promise<void>;
     /**
-     * Выполняет декодирование и отправку фреймов.
+     * @returns {VideoTrackInfo} Информация о видео-треке.
+     * @public
      */
-    flush(): void;
+    getTrackInfo(): VideoTrackInfo;
+    /**
+     * @returns {Promise<GettingSamplesStatus>} Promise, разрешающийся после получения samples.
+     * @public
+     */
+    getReadySamples(): Promise<GettingSamplesStatus>;
     /**
      * Сохраняет декодированный фрейм, создает и отправляет фреймы по мере накопления.
+     *
      * @param {VideoFrame} frame - Декодированный видео-фрейм.
      * @private
      */
     private saveFrame;
     /**
-     * Отправляет собранные фреймы, если достигнут интервал вывода или завершена операция декодирования.
-     * @private
-     */
-    private sendFrames;
-    /**
      * Создает видео-chunk для декодированного видео-sample-a.
+     *
      * @param {VideoSample} sample - Видео-sample для создания видео-chunk-a.
      * @returns {EncodedVideoChunk} - Созданный видео-chunk.
      * @private
      */
     private makeChunk;
     /**
-     * Проверяет, достигнут ли интервал вывода фреймов.
-     * @private
-     * @returns {boolean} - true, если интервал достигнут, иначе false.
+     * @protected
      */
-    private get isFrameOutputIntervalReached();
+    protected onDemuxComplete(): Promise<void>;
     /**
-     * Проверяет, завершена ли операция декодирования.
-     * @private
-     * @returns {boolean} - true, если декодирование завершено, иначе false.
+     * @protected
      */
-    private get isDecodingComplete();
-    /**
-     * Обработчик завершения демультиплексирования.
-     * @private
-     */
-    private onDemuxComplete;
-    /**
-     * Обработчик завершения декодирования.
-     * @private
-     */
-    private onDecodeComplete;
+    protected onDecodeComplete(): Promise<void>;
 }

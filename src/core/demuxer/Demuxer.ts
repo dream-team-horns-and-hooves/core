@@ -1,8 +1,8 @@
 import mp4box from 'mp4box';
 import type { MP4VideoTrack, MP4AudioTrack } from 'mp4box';
+import type { IMP4BoxFile, DemultiplexCallback, VideoTrackInfo, AudioTrackInfo } from '@/core/types/demuxer';
 
 import { MP4BoxFile } from './MP4BoxFile';
-import type { IVideoDemuxer, IMP4BoxFile, DemultiplexCallback, VideoTrackInfo } from '@/core/types/demuxer';
 
 /*
     * Demuxer (от английского "demultiplexer") - это компонент или программа, которая выполняет процесс демультиплексирования.
@@ -19,48 +19,41 @@ import type { IVideoDemuxer, IMP4BoxFile, DemultiplexCallback, VideoTrackInfo } 
             которые декодируют данные и делают их доступными для воспроизведения или дальнейшей обработки.
 */
 
-export class VideoDemuxer implements IVideoDemuxer {
+export class Demuxer {
     private source: IMP4BoxFile;
+
     private videoTrack: MP4VideoTrack | null = null;
     private audioTrack: MP4AudioTrack | null = null;
 
     /**
-     * Создает экземпляр класса VideoDemuxer и инициализирует его.
+     * Создает экземпляр класса Demuxer и инициализирует его.
      *
      * @param {ArrayBuffer} buffer - ArrayBuffer, содержащий данные MP4-файла.
      */
     constructor(buffer: ArrayBuffer) {
         this.source = new MP4BoxFile(buffer);
-
-        this.initialize();
+        this.parseMediaMetadata();
     }
 
     /**
-     * Инициализирует demuxer, получая информацию о видео- и аудио-треках.
-     * Вызывается в конструкторе.
-     */
-    initialize() {
-        let info = this.source.getFileInfo();
-
-        this.videoTrack = info.videoTracks[0];
-        this.audioTrack = info.audioTracks[0];
-    }
-
-    /**
-     * Получает информацию о видео-треке.
+     * Получает информацию о видео-треке, если он есть.
      *
-     * @returns {VideoTrackInfo} Информация о видео-треке, такая как длительность, частота кадров, кодек и прочее.
+     * @returns {VideoTrackInfo | null} Информация о видео-треке, такая как длительность, частота кадров, кодек и прочее.
      */
-    getVideoTrackInfo(): VideoTrackInfo {
-        const { duration, timescale, codec, nb_samples, track_width, track_height } = this.videoTrack;
+    getVideoTrackInfo(): VideoTrackInfo | null {
+        if (this.videoTrack == null) return null;
+
+        const { id, duration, timescale, codec, bitrate, nb_samples, track_width, track_height } = this.videoTrack;
 
         const durationInMilliseconds = (duration / timescale) * 1000;
         const framerate = Math.round(1000 / (durationInMilliseconds / nb_samples));
 
         return {
+            id,
             duration,
             durationInMilliseconds,
             framerate,
+            bitrate,
             timescale,
             codec,
             extradata: this.getVideoDescription(this.videoTrack),
@@ -71,19 +64,63 @@ export class VideoDemuxer implements IVideoDemuxer {
     }
 
     /**
-     * Освобождает память, выделенную для использованных samples видео.
+     * Получает информацию о аудио-треке, если он есть.
+     *
+     * @returns {AudioTrackInfo | null} Информация о аудио-треке, такая как длительность, битрейт, кодек и прочее.
      */
-    deleteUsedVideoSamples() {
-        this.source.releaseMemoryUpToSample(this.videoTrack.id, this.videoTrack.nb_samples);
+    getAudioTrackInfo(): AudioTrackInfo | null {
+        if (this.audioTrack == null) return null;
+
+        const { id, duration, audio, timescale, codec, bitrate, nb_samples } = this.audioTrack;
+
+        const durationInMilliseconds = (duration / timescale) * 1000;
+
+        return {
+            id,
+            duration,
+            durationInMilliseconds,
+            timescale,
+            codec,
+            bitrate,
+            channelCount: audio.channel_count,
+            sampleRate: audio.sample_rate,
+            totalSamples: nb_samples,
+        };
+    }
+
+    /**
+     * Освобождает память, выделенную для использованных samples (как для видео, так и для аудио).
+     *
+     * @param {number} trackId - Идентификатор трека, для которого освобождается память.
+     * @param {number} countSamples - Количество использованных samples, для которых освобождается память.
+     */
+    deleteUsedVideoSamples(trackId: number, countSamples: number) {
+        this.source.releaseMemoryUpToSample(trackId, countSamples);
     }
 
     /**
      * Начинает демультиплексирование видео-трека и передает данные через функцию обратного вызова.
      *
-     * @param {DemultiplexCallback} cb - Функция обратного вызова для получения данных samples видео.
+     * @param {number} trackId - ID трека, для которого начинается обработка.
+     * @param {DemultiplexCallback} cb - Функция обратного вызова для получения данных (samples) для видео или аудио.
      */
-    demultiplex(cb: DemultiplexCallback) {
-        this.source.start(this.videoTrack, cb);
+    demultiplex(trackId: number, cb: DemultiplexCallback) {
+        this.source.start(trackId, cb);
+    }
+
+    /**
+     * Извлекает информацию о видео и аудио из метаданных медиа.
+     *
+     * @private
+     */
+    private parseMediaMetadata() {
+        let info = this.source.getFileInfo();
+
+        if (info.videoTracks.length > 0) this.videoTrack = info.videoTracks[0];
+        else this.videoTrack = null;
+
+        if (info.audioTracks.length > 0) this.audioTrack = info.audioTracks[0];
+        else this.audioTrack = null;
     }
 
     /**

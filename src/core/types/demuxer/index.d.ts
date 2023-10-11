@@ -4,14 +4,16 @@ export interface IMP4BoxFile {
     getFileInfo(): MP4Info | undefined;
     getTrackById(trackId: number): Trak;
     releaseMemoryUpToSample(trackId: number, sampleNumber: number): void;
-    start(track: MP4Track, callback: (samples: MP4Sample[]) => void): void;
+    start(track: number, callback: DemultiplexCallback): void;
     stop(): void;
 }
 
 export interface VideoTrackInfo {
+    id: number;
     duration: number;
     durationInMilliseconds: number;
     framerate: number;
+    bitrate: number;
     timescale: number;
     codec: string;
     extradata: Uint8Array;
@@ -20,12 +22,18 @@ export interface VideoTrackInfo {
     originalHeight: number;
 }
 
-export interface DemultiplexCallback {
-    (samples: MP4Sample[]): void;
+export interface AudioTrackInfo {
+    id: number;
+    duration: number;
+    durationInMilliseconds: number;
+    codec: string;
+    channelCount: number;
+    sampleRate: number;
+    bitrate: number;
+    timescale: number;
+    totalSamples: number;
 }
 
-export interface IVideoDemuxer {
-    initialize: () => void;
-    getVideoTrackInfo: () => VideoTrackInfo;
-    demultiplex: (callback: DemultiplexCallback) => void;
+export interface DemultiplexCallback {
+    (samples: MP4Sample[]): void;
 }

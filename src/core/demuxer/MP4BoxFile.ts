@@ -1,5 +1,5 @@
 import mp4box from 'mp4box';
-import type { MP4File, MP4Info, MP4ArrayBuffer, MP4Sample, MP4Track, Trak } from 'mp4box';
+import type { MP4File, MP4Info, MP4ArrayBuffer, MP4Sample, Trak } from 'mp4box';
 import type { DemultiplexCallback, IMP4BoxFile } from '@/core/types/demuxer';
 
 /*
@@ -68,13 +68,13 @@ export class MP4BoxFile implements IMP4BoxFile {
     }
 
     /**
-     * Выбирает трек для обработки.
+     * Выбирает трек для обработки по его ID.
      *
-     * @param {MP4Track} track - Выбранный трек.
+     * @param {number} trackId - ID трека.
      * @private
      */
-    private selectTrack(track: MP4Track) {
-        this.file.setExtractionOptions(track.id, null, { nbSamples: 500 });
+    private selectTrack(trackId: number) {
+        this.file.setExtractionOptions(trackId, null, { nbSamples: 500 });
     }
 
     /**
@@ -107,15 +107,15 @@ export class MP4BoxFile implements IMP4BoxFile {
     }
 
     /**
-     * Начинает обработку MP4-файла для указанного трека.
+     * Начинает обработку MP4-файла для указанного трека (по его ID).
      *
-     * @param {MP4Track} track - Трек, для которого начинается обработка.
+     * @param {number} trackId - ID трека, для которого начинается обработка.
      * @param {DemultiplexCallback} callback - Функция обратного вызова для получения данных samples.
      */
-    start(track: MP4Track, callback: DemultiplexCallback) {
+    start(trackId: number, callback: DemultiplexCallback) {
         this._onChunk = callback;
 
-        this.selectTrack(track);
+        this.selectTrack(trackId);
         this.file.start();
     }
 
