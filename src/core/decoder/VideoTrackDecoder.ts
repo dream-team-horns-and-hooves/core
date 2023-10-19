@@ -6,6 +6,10 @@ import type { VideoTrackInfo } from '../types/demuxer';
 
 const sleep = async (ms: number) => await new Promise(res => setTimeout(res, ms));
 
+// const Convert = () =>
+
+// const frameIndex = Math.round(timestamp / 35) % frames.length;
+
 /**
  * Класс `VideoTrackDecoder` представляет собой декодер видео-треков.
  * Он наследует абстрактный класс `AbstractMediaTrackDecoder`.
@@ -13,6 +17,22 @@ const sleep = async (ms: number) => await new Promise(res => setTimeout(res, ms)
 export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFrame> {
     private decoder: VideoDecoder;
     private trackInfo: VideoTrackInfo;
+
+    chunks: EncodedVideoChunk[] = [];
+    sol: EncodedVideoChunk[][] = [];
+
+    arr: any = [];
+
+    solSize: number = 0;
+    count: number = 0;
+    inner: number = 0;
+
+    canvas: OffscreenCanvas;
+    ctx: any;
+
+    encoder: VideoEncoder;
+
+    _sendFramesCallback: (frame: any) => void;
 
     /**
      * Создает экземпляр класса `VideoTrackDecoder`.
@@ -24,6 +44,8 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
         super(demuxer, options);
 
         this.trackInfo = this.demuxer.getVideoTrackInfo();
+        this.canvas = new OffscreenCanvas(960, 540);
+        this.ctx = this.canvas.getContext('2d');
     }
 
     /**
@@ -35,14 +57,32 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
     public async initializeDecoder(): Promise<void> {
         this.decoder = new VideoDecoder({
             output: videoFrame => {
+                this.inner += 1;
                 this.saveFrame(videoFrame);
             },
-            error: e => console.error('Video Decode Error: ', e),
+            error: e => {
+                console.log('Video Decode Error: ', e);
+                console.dir(e);
+            },
         });
 
-        const config = {
+        //         const { supported } = await VideoDecoder.isConfigSupported(config);
+        // if (supported) {
+        //   const decoder = new VideoDecoder(init);
+        //   decoder.configure(config);
+        // } else {
+        //   // Try another config.
+        // }
+
+        const config: VideoDecoderConfig = {
             codec: this.trackInfo.codec,
+            // codedWidth: 1920,
+            // codedHeight: 1080,
+            // displayAspectWidth: 1920,
+            // displayAspectHeight: 1080,
             description: this.trackInfo.extradata,
+            hardwareAcceleration: 'prefer-hardware',
+            optimizeForLatency: true,
         };
 
         const isConfigSupported = await VideoDecoder.isConfigSupported(config);
@@ -62,26 +102,148 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
         return this.demuxer.getVideoTrackInfo();
     }
 
-    /**
-     * @returns {Promise<GettingSamplesStatus>} Promise, разрешающийся после получения samples.
-     * @public
-     */
-    public async getReadySamples(): Promise<GettingSamplesStatus> {
+    // /**
+    //  * @returns {Promise<GettingSamplesStatus>} Promise, разрешающийся после получения samples.
+    //  * @public
+    //  */
+    // public async getReadySamples(): Promise<GettingSamplesStatus> {
+    // public async getReadySamples(): Promise<any> {
+    //     return new Promise(resolve => {
+    //         this.demuxer.demultiplex(this.trackInfo.id, samples => {
+    //             console.log(samples);
+    //             this.samplesCount += samples.length;
+
+    //             samples.forEach(sample => {
+    //                 const chunk = this.makeChunk(sample);
+    //                 this.chunks.push(chunk);
+    //                 // this.decoder.decode(chunk);
+    //             });
+
+    //             if (this.samplesCount === this.trackInfo.totalSamples) {
+    //                 this.emitter.emit('demuxing-complete');
+    //                 console.log(this.chunks);
+
+    //                 const d = this.chunks.reduce((acc, item) => acc + item.timestamp, 0);
+    //                 console.log(d);
+
+    //                 const n = this.chunks.reduce((acc, item) => acc + item.duration, 0);
+    //                 console.log(n);
+
+    //                 // this.saving();
+
+    //                 resolve({ data: this.chunks });
+    //             }
+    //         });
+    //     });
+    // }
+
+    public get vDecoder() {
+        return this.decoder;
+    }
+
+    public async getReadySamples(): Promise<EncodedVideoChunk[]> {
         return new Promise(resolve => {
             this.demuxer.demultiplex(this.trackInfo.id, samples => {
                 this.samplesCount += samples.length;
 
                 samples.forEach(sample => {
                     const chunk = this.makeChunk(sample);
-                    this.decoder.decode(chunk);
+                    this.chunks.push(chunk);
                 });
 
-                if (this.samplesCount === this.trackInfo.totalSamples) {
-                    this.emitter.emit('demuxing-complete');
-                    resolve({ status: 'ok' });
-                }
+                resolve(this.chunks);
             });
         });
+    }
+
+    findByIndex(idx: number, chunks: any) {
+        const chunk = chunks[idx];
+
+        if (chunk && chunk.type === 'key') {
+            return idx;
+        }
+
+        let counter = idx - 1;
+
+        while (true) {
+            if (counter === 0) return 0;
+
+            const c = chunks[counter];
+
+            if (c && c.type === 'key') {
+                return counter;
+            }
+
+            counter -= 1;
+        }
+    }
+
+    saving() {
+        /*
+            14 - 14000
+        */
+
+        const ss = this.findByIndex(14, this.chunks);
+
+        console.log('-----------', 14, ss);
+
+        // originalArray.slice(14);
+        for (const ch of this.chunks.slice(ss)) {
+            this.decoder.decode(ch);
+        }
+        // const res = [];
+        // for (const ch of this.chunks) {
+        //     if (ch.type === 'key') {
+        //         console.log(ch);
+        //         res.push(ch);
+        //     }
+        //     // this.decoder.decode(ch);
+        // }
+
+        // console.log({
+        //     TOTAL_LENGTH: this.chunks.length,
+        //     KEY_LENGTH: res.length,
+        // });
+    }
+
+    // function findFrameByTime(videoFrames, currentTime) {
+    //     let foundFrame = null;
+    //     let elapsedTime = 0;
+
+    //     for (let i = 0; i < videoFrames.length; i++) {
+    //         const frame = videoFrames[i];
+    //         if (elapsedTime <= currentTime && currentTime < elapsedTime + frame.duration) {
+    //             foundFrame = frame;
+    //             break;
+    //         }
+    //         elapsedTime += frame.duration;
+    //     }
+
+    //     return foundFrame;
+    // }
+
+    resizeImage(ow: number, oh: number, maxWidth: number, maxHeight: number) {
+        let width = ow;
+        let height = oh;
+
+        if (width > maxWidth || height > maxHeight) {
+            const aspectRatio = width / height;
+
+            if (width > maxWidth) {
+                width = maxWidth;
+                height = width / aspectRatio;
+            }
+
+            if (height > maxHeight) {
+                height = maxHeight;
+                width = height * aspectRatio;
+            }
+        }
+
+        return {
+            width,
+            height,
+        };
     }
 
     /**
@@ -90,27 +252,80 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      * @param {VideoFrame} frame - Декодированный видео-фрейм.
      * @private
      */
+
+    // resizeQuality: 'high',
     private async saveFrame(frame: VideoFrame) {
-        const frameInfo = {
-            duration: frame.duration,
-            timestamp: frame.timestamp,
-        };
+        // console.log(frame)
+        this.sendFrames(frame);
+        // super.onFrames(frame);
+        // const { width, height } = this.resizeImage(frame.displayWidth, frame.displayHeight, 960, 540);
 
-        createImageBitmap(frame).then(async img => {
-            this.decodedFramesCount += 1;
+        // this.ctx.drawImage(frame, 0, 0);
 
-            const decodedVideoFrame = Object.assign(frameInfo, { image: img });
-            this.frames.push(decodedVideoFrame);
+        // if (this.decodedFramesCount % 2 === 0) {
+        // const frameInfo = {
+        //     duration: frame.duration,
+        //     timestamp: frame.timestamp,
+        // };
 
-            frame.close();
-            this.sendFrames();
+        // const img = await createImageBitmap(this.canvas);
 
-            await sleep(10);
+        // const img = await createImageBitmap(frame, {
+        //     resizeHeight: height,
+        //     resizeWidth: width,
+        //     resizeQuality: 'low',
+        // });
 
-            if (this.isDecodingComplete) {
-                this.emitter.emit('decoded-complete');
-            }
-        });
+        // console.log(frame);
+        // console.log(img);
+
+        // if (frame.timestamp >= 14000) {
+        //     console.log(frame);
+        // }
+
+        // this.decodedFramesCount += 1;
+
+        // this.frames.push(Object.assign(frameInfo, { image: img }));
+
+        // img.close()
+        // frame.close();
+
+        // this.sendFrames();
+        // }
+
+        // if (this.isDecodingComplete) {
+        //     console.log(this.decodedFramesCount);
+        //     console.log(this.frames);
+        //     // this.emitter.emit('decoded-complete');
+        // }
+
+        // const frameInfo = {
+        //     duration: frame.duration,
+        //     timestamp: frame.timestamp,
+        // };
+
+        // console.log(frame);
+
+        // await sleep(0);
+        // const { width, height } = this.resizeImage(frame.displayWidth, frame.displayHeight, 1280, 720);
+
+        // createImageBitmap(frame) //, { resizeWidth: width, resizeHeight: height })
+        //     .then(async img => {
+        //         this.decodedFramesCount += 1;
+
+        //         const decodedVideoFrame = Object.assign(frameInfo, { image: img });
+        //         this.frames.push(decodedVideoFrame);
+        //         console.log(this.decodedFramesCount, decodedVideoFrame);
+        //         // frame.close();
+        //         // this.sendFrames();
+
+        //         await sleep(10);
+
+        //         if (this.isDecodingComplete) {
+        //             this.emitter.emit('decoded-complete');
+        //         }
+        //     })
+        //     .catch(e => console.log(e));
     }
 
     /**
@@ -128,8 +343,10 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
 
         return new EncodedVideoChunk({
             type: type,
-            timestamp: pts_us,
-            duration: duration_us,
+            // timestamp: pts_us,
+            // duration: duration_us,
+            timestamp: sample.dts,
+            duration: sample.duration,
             data: sample.data,
         });
     }
@@ -139,8 +356,13 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      */
     protected async onDemuxComplete() {
         console.log('VIDEO onDemuxComplete');
-        await this.decoder.flush();
-        this.demuxer.deleteUsedVideoSamples(this.trackInfo.id, this.trackInfo.totalSamples);
+
+        try {
+            await this.decoder.flush();
+            // this.demuxer.deleteUsedVideoSamples(this.trackInfo.id, this.trackInfo.totalSamples);
+        } catch (e) {
+            console.log(e);
+        }
     }
 
     /**
@@ -148,9 +370,13 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      */
     protected async onDecodeComplete() {
         console.log('VIDEO onDecodeComplete');
-        super.onDecodeComplete();
+        // super.onDecodeComplete();
 
-        await this.decoder.flush();
-        this.decoder.close();
+        // try {
+        //     await this.decoder.flush();
+        //     this.decoder.close();
+        // } catch(e) {
+        //     console.log(e)
+        // }
     }
 }

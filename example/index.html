@@ -11,7 +11,9 @@
 <body class="page">
   <div class="page__wrapper">
     <div class="preview">
-      <div class="preview__wrapper"></div>
+      <div class="preview__wrapper">
+        <canvas id="canvas"></canvas>
+      </div>
     </div>
     <div class="tools">
       <div class="tools__wrapper">
@@ -19,16 +21,22 @@
           <input id="file-input" type="file" />
           <span>import</span>
         </label>
+        <button id="export">export</button>
       </div>
     </div>
-    <div class="timelines">
-      <div class="timelines__children"></div>
+    <div class="timelines" style="padding: 8px">
+      <div class="timers">
+        <span id="currentTime">0</span> <span>milliseconds</span>
+      </div>
+      <div class="timeline" id="timeline">
+        <div class="progress"></div>
+      </div>
+      <div id="timelines__children" style="padding: 8px 0"></div>
     </div>
     <div class="controls">
       <div class="controls__wrapper">
-        <button class="play-preview">play</button>
-        <button>pause</button>
-        <button>stop</button>
+        <button id="play">play</button>
+        <button id="pause">pause</button>
       </div>
     </div>
     <div class="filters"></div>

@@ -84,11 +84,17 @@ export class Decoder {
      * Начинает процесс декодирования медиа-данных.
      * @public
      */
-    async startDecode() {
-        const { status } = await this.videoDecoder.getReadySamples();
+    async getMediaChunks() {
+        const videoChunks = await this.videoDecoder.getReadySamples();
+        const audioChunks = await this.audioDecoder.getReadySamples();
 
-        if (status === 'ok') {
-            this.audioDecoder.getReadySamples();
-        }
+        return {
+            videoChunks,
+            audioChunks,
+        };
+    }
+
+    getVideoDecoder() {
+        return this.videoDecoder.vDecoder;
     }
 }
