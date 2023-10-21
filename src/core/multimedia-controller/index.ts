@@ -80,7 +80,7 @@ export class MultimediaController {
     }
 
     public export(quality: Quality = '720р') {
-        this.sendMessageToWorker('ADD_IMAGE', { quality });
+        this.sendMessageToWorker('EXPORT', { quality });
     }
 
     public switchVisibility(videoId: number) {

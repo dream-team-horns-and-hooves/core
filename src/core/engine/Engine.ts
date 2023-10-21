@@ -91,6 +91,26 @@ export class Engine {
         this.startingRenderProcess(api, videoItem);
     }
 
+    resetRender() {
+        console.log('resetRender');
+        this.setStatus('pending');
+        this.incrementIdx = -1;
+        this.warForAllWithOutId();
+
+        if (this.lastPreview) {
+            this.lastPreview.close();
+            this.lastPreview = null;
+        }
+
+        const order = this.videoSegments.getOrder();
+
+        if (order.length > 0) {
+            this.renderFirstFrame(order[0]);
+        } else {
+            this.idle();
+        }
+    }
+
     async startingRenderProcess(api: any, videoItem: any) {
         console.log('----- videoItem', videoItem);
 
@@ -114,19 +134,22 @@ export class Engine {
             });
 
             for (let idx = 0; idx < chunks.length; idx += 1) {
-                if (this.status === 'piss') {
+                if (this.status === 'piss' || this.status === 'pending') {
                     return;
                 }
 
                 if (idx + range.start < range.currentFrame) {
-                    console.log('Key RENDER!!!!!!!!!!!');
-                    decoder.decode(chunks[idx]);
+                    if (this.lastStatus === 'piss') {
+                        console.log('Key RENDER!!!!!!!!!!!');
+                        decoder.decode(chunks[idx]);
+                    }
+
                     continue;
                 }
 
                 const chunk = chunks[idx];
 
-                // videoItem.watchingMovement(chunk.type, idx + range.start);
+                videoItem.watchingMovement(chunk.type, idx + range.start);
 
                 if (this.status === 'pausing') {
                     videoItem.setStatus(idx + range.start);
@@ -142,7 +165,17 @@ export class Engine {
 
         if (videoItem.status === 'full') {
             console.log('---------------> full <---------------');
-            const chunks = api.getVideoChunks();
+
+            const range = videoItem.whereIsStart();
+            console.log('>>>>>>>>>>>>>>>>>>>>>>', range);
+
+            // let chunks = api.getVideoChunks();
+            let chunks = api.getVideoChunks().slice(range.start, range.end + 1);
+            console.log(chunks);
+            if (this.lastStatus === 'pausing') {
+                console.log('================');
+                // chunks = api.getVideoChunks().slice(range.currentFrameIdx, range.end + 1);
+            }
 
             api.callback((frame: VideoFrame) => {
                 this.draw(frame);
@@ -150,15 +183,21 @@ export class Engine {
             });
 
             for (let idx = 0; idx < chunks.length; idx += 1) {
-                if (this.status === 'piss') {
+                if (this.status === 'piss' || this.status === 'pending') {
                     return;
                 }
 
-                if (this.status === 'pausing') {
-                    return;
-                }
+                if (idx + range.start < range.currentFrame) continue;
 
                 const chunk = chunks[idx];
+
+                videoItem.watchingMovement(chunk.type, idx + range.start);
+
+                if (this.status === 'pausing') {
+                    videoItem.setStatus(idx + range.start);
+                    return;
+                }
+
                 decoder.decode(chunk);
 
                 await new Promise(res => setTimeout(res, 1000 / 30));
@@ -170,6 +209,16 @@ export class Engine {
         this.nextVideo();
     }
 
+    warForAllWithOutId() {
+        const order = this.videoSegments.getOrder();
+
+        for (const id of order) {
+            const seg = this.videoSegments.getItemById(id);
+            seg.war('full');
+            seg.reset();
+        }
+    }
+
     warForAll(videoIdSplit: number) {
         const order = this.videoSegments.getOrder();
 
@@ -177,6 +226,7 @@ export class Engine {
             if (id === videoIdSplit) continue;
             const seg = this.videoSegments.getItemById(id);
             seg.war('full');
+            seg.reset();
         }
     }
 
@@ -238,8 +288,6 @@ export class Engine {
         const images = this.getImages();
 
         this.canvas.draw(frame, images, filter);
-
-        // frame.close();
     }
 
     getFilter() {
@@ -248,8 +296,31 @@ export class Engine {
         return videoSegment.filter;
     }
 
-    updatePositionImageOnCanvas(imageId: number, position: ImagePosition) {
+    async updatePositionImageOnCanvas(imageId: number, position: ImagePosition) {
+        // this.setStatus('pausing');
         this.imageSegments.changePositionForImage(imageId, position);
+        // const store = this.storage.getVideoInstanceById(this.lastIdVideoThatWasPlayed);
+        // const chunks = store.getVideoChunks();
+        // const seg = this.videoSegments.getItemById(this.lastIdVideoThatWasPlayed);
+        // const kIdx = seg.lastKeyFrameIdx;
+        // const LIdx = seg.lastFrameIdx;
+
+        // const decoder = store.getDecoder();
+
+        // store.callback((frame: VideoFrame) => {
+        //     if (frame.timestamp === chunks[LIdx].timestamp) {
+        //         this.draw(frame);
+        //     }
+        //     frame.close();
+        // });
+
+        // const ch = chunks.slice(kIdx, LIdx + 1);
+
+        // for (const c of ch) {
+        //     decoder.decode(c);
+        // }
+
+        // await decoder.flush();
     }
 
     iWantToPauseRender() {

@@ -36,9 +36,7 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
             const baseInfo = await storage.addVideoToStorage(payload.buffer);
             const segmentInfoForRender = videoSegments.setSegment(baseInfo);
 
-            if (videoSegments.size() === 1) {
-                engine.renderFirstFrame(segmentInfoForRender.id);
-            }
+            engine.resetRender();
 
             self.postMessage({ type: 'RENDER_VIDEO_FRAGMENT', payload: segmentInfoForRender });
             break;
@@ -46,7 +44,7 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
         case 'ADD_IMAGE': {
             console.log('ADD_IMAGE', payload);
             const imageId = await imageSegments.add({ ...payload, position: 'center' });
-            // engine.renderWithSavedPreview();
+            engine.renderWithSavedPreview();
             self.postMessage({ type: 'RENDER_IMAGE_FRAGMENT', payload: { id: imageId } });
             break;
         }
@@ -54,6 +52,7 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
             console.log('CHANGE_IMAGE_POSITION', payload);
             engine.updatePositionImageOnCanvas(payload.imageId, payload.position);
             engine.renderWithSavedPreview();
+            break;
         }
         case 'PLAY': {
             console.log('PLAY', payload);
@@ -70,6 +69,8 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
             videoSegments.switchVisibility(payload.videoId);
 
             const order = videoSegments.getOrder();
+
+            engine.resetRender();
 
             if (order.length > 0) {
                 engine.renderFirstFrame(order[0]);
@@ -100,6 +101,7 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
         }
         case 'EXPORT': {
             console.log('EXPORT', payload);
+            // engine.resetRender();
             break;
         }
         default:

@@ -44,6 +44,11 @@ export class VideoSegment {
         this.lastFrameIdx = idx;
     }
 
+    reset() {
+        this.lastKeyFrameIdx = 0;
+        this.lastFrameIdx = 0;
+    }
+
     watchingMovement(type: 'key' | 'delta', idx: number) {
         if (type === 'key') {
             this.lastKeyFrameIdx = idx;
