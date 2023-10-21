@@ -21,17 +21,17 @@ export class Builder {
     __resolver: any;
 
     constructor() {
-        this.canvas = new OffscreenCanvas(1920, 1080);
-        this.ctx = this.canvas.getContext('2d');
+        this.canvas = new OffscreenCanvas(1280, 720);
+        this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
 
         this.encoder = new Encoder();
         this.encoder.initialize({}, {});
     }
 
-    init(videoItems: any, storage: any, images: any) {
-        this.items = videoItems;
+    init(videoSegments: any, imageSegments: any, storage: any) {
+        this.items = videoSegments;
+        this.images = imageSegments;
         this.storage = storage;
-        this.images = images;
     }
 
     start(): Promise<ArrayBuffer> {
@@ -50,9 +50,9 @@ export class Builder {
 
         this.currentVideoId = videoId;
 
-        const videoStorage = this.storage.getById(videoId);
+        const videoStorage = this.storage.getVideoInstanceById(videoId);
 
-        this.totalCount += videoStorage.info.totalSamples;
+        this.totalCount += videoStorage.video.totalSamples;
 
         return videoStorage;
     }
@@ -72,28 +72,64 @@ export class Builder {
             frame.close();
         });
 
-        for (const chunk of v.chunks) {
-            v.decoder.decode(chunk);
+        const decoder = v.getDecoder();
+
+        for (const chunk of v.videoChunks) {
+            decoder.decode(chunk);
         }
 
-        await v.decoder.flush();
+        await decoder.flush();
 
         this.process();
     }
 
     draw(decodedFrame: VideoFrame) {
-        this.ctx.drawImage(decodedFrame, 0, 0, 1920, 1080);
+        this.ctx.drawImage(decodedFrame, 0, 0, 1280, 720);
 
-        if (this.currentVideoId in this.images) {
-            const i = this.images[this.currentVideoId];
-            this.ctx.drawImage(i.image, 100, 100, i.image.width, i.image.height);
+        const imageSegments = this.images.getImagesByVideoId(this.currentVideoId);
+        const positions = this.images.positions;
+
+        if (imageSegments && Array.isArray(imageSegments)) {
+            const imgs = imageSegments.map(segment => {
+                return { image: segment.image, position: positions.get(segment.id) };
+            });
+
+            imgs.forEach(({ image, position }) => {
+                const { width, height } = image;
+
+                switch (position) {
+                    case 'top':
+                        this.ctx.drawImage(image, 0, 0, width, height);
+                        break;
+                    case 'right':
+                        this.ctx.drawImage(image, this.canvas.width - width, 0, width, height);
+                        break;
+                    case 'bottom':
+                        this.ctx.drawImage(image, 0, this.canvas.height - height, width, height);
+                        break;
+                    case 'left':
+                        this.ctx.drawImage(image, 0, 0, width, height);
+                        break;
+                    case 'center':
+                        this.ctx.drawImage(
+                            image,
+                            (this.canvas.width - width) / 2,
+                            (this.canvas.height - height) / 2,
+                            width,
+                            height,
+                        );
+                        break;
+                    default: {
+                        return;
+                    }
+                }
+            });
         }
 
-        /*
-            Рисуй что хочешь
-        */
+        const videoSegment = this.items.getItemById(this.currentVideoId);
+        const filter = videoSegment.filter;
 
-        if (this.currentVideoId === 2) {
+        if (filter === 'grayscale') {
             const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
             const data = imageData.data;
 
@@ -106,6 +142,24 @@ export class Builder {
 
             this.ctx.putImageData(imageData, 0, 0);
         }
+
+        /*
+            Рисуй что хочешь
+        */
+
+        // if (this.currentVideoId === 2) {
+        //     const imageData = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height);
+        //     const data = imageData.data;
+
+        //     for (let i = 0; i < data.length; i += 4) {
+        //         const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        //         data[i] = brightness;
+        //         data[i + 1] = brightness;
+        //         data[i + 2] = brightness;
+        //     }
+
+        //     this.ctx.putImageData(imageData, 0, 0);
+        // }
 
         /*
             Это для фильтров

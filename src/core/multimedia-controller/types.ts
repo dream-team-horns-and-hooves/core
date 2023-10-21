@@ -123,6 +123,7 @@ const ClientEvent = {
     RENDER_IMAGE_FRAGMENT: 'RENDER_IMAGE_FRAGMENT',
     RECALCULATE_TIME: 'RECALCULATE_TIME',
     PLAYBACK_TIME: 'PLAYBACK_TIME',
+    FINISH: 'FINISH',
 } as const;
 
 export type ClientEventTypes = keyof typeof ClientEvent;
@@ -165,4 +166,11 @@ export interface PlaybackTimeEventPayload {
 export type PlaybackTimeEvent = CustomEvent<(typeof ClientEvent)['PLAYBACK_TIME'], PlaybackTimeEventPayload>;
 
 /**/
-export type ClientEvents = RenderVideoFragmentEvent | RecalculateTimeEvent | RenderImageFragmentEvent;
+export interface FinishEventPayload {
+    buffer: ArrayBuffer;
+}
+
+export type FinishTimeEvent = CustomEvent<(typeof ClientEvent)['FINISH'], FinishEventPayload>;
+
+/**/
+export type ClientEvents = RenderVideoFragmentEvent | RecalculateTimeEvent | RenderImageFragmentEvent | FinishTimeEvent;

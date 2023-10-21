@@ -31,9 +31,9 @@ export class Encoder {
         */
         this.encoder.configure({
             codec: 'avc1.640032',
-            width: 1980,
-            height: 1080,
-            bitrate: 30e6,
+            width: 1280,
+            height: 720,
+            bitrate: 15e6,
         });
     }
 

@@ -6,6 +6,7 @@ import type {
     Quality,
     AddImageEvent,
     ImagePositionEvent,
+    FinishTimeEvent,
 } from './types';
 import type { PreviewEventPayload, FilterEventPayload } from './types';
 import type {
@@ -105,5 +106,9 @@ export class MultimediaController {
 
     onPlaybackTime(cb: ClientCallback<PlaybackTimeEvent['payload']>) {
         this.callbacks.set('PLAYBACK_TIME', cb);
+    }
+
+    onFinish(cb: ClientCallback<FinishTimeEvent['payload']>) {
+        this.callbacks.set('FINISH', cb);
     }
 }

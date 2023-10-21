@@ -206,6 +206,11 @@ function initialization() {
 
     ctrl.onPlaybackTime(data => console.log('onPlaybackTime', data));
 
+    ctrl.onFinish(data => {
+        const blob = new Blob([data.buffer]);
+        downloadBlob(blob);
+    });
+
     /*
         Скачивание
     */

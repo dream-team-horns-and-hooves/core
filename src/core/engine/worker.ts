@@ -6,6 +6,8 @@ import { Storage } from './Storage';
 import { VideoSegments } from './Segments/video';
 import { ImageSegments } from './Segments/images';
 
+import { Builder } from '../export';
+
 import type { WorkerEvents } from '../multimedia-controller/types';
 
 const previewCanvas = new PreviewCanvas();
@@ -13,6 +15,8 @@ const videoSegments = new VideoSegments();
 const imageSegments = new ImageSegments();
 
 const storage = new Storage();
+
+const builder = new Builder();
 
 const engine = new Engine({
     canvas: previewCanvas,
@@ -102,6 +106,17 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
         case 'EXPORT': {
             console.log('EXPORT', payload);
             // engine.resetRender();
+
+            builder.init(videoSegments, imageSegments, storage);
+
+            const result: ArrayBuffer = await builder.start();
+
+            self.postMessage({
+                type: 'FINISH',
+                payload: {
+                    buffer: result,
+                },
+            });
             break;
         }
         default:

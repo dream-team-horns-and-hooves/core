@@ -4,8 +4,8 @@ import { Decoder } from '../../decoder';
 export class VideoStorageUnit {
     private decoder: Decoder;
 
-    private video: VideoTrackInfo;
-    private audio: AudioTrackInfo;
+    video: VideoTrackInfo;
+    audio: AudioTrackInfo;
 
     private audioChunks: EncodedAudioChunk[];
     private videoChunks: EncodedVideoChunk[];

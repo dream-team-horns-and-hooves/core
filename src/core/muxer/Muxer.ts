@@ -12,7 +12,7 @@ export class Muxer {
             target: new ArrayBufferTarget(),
             video: {
                 codec: 'avc',
-                width: 1270,
+                width: 1280,
                 height: 720,
             },
             // audio: {
