@@ -20,6 +20,8 @@ const $visibility = document.getElementById('timers');
 const positions: any[] = ['top', 'right', 'bottom', 'left', 'center'];
 let currentIndex = 0;
 
+const sizes: any = {};
+
 function getNextElement() {
     const element = positions[currentIndex];
     currentIndex = (currentIndex + 1) % positions.length;
@@ -121,6 +123,11 @@ function initialization() {
 
         element.classList.add('video-block');
 
+        sizes[unit.id] = {
+            w: `${width.toFixed(1)}%`,
+            s: `${shiftSize.toFixed(1)}%`,
+        };
+
         element.addEventListener('click', event => {
             focusedVideoId = unit.id;
 
@@ -135,12 +142,18 @@ function initialization() {
             });
         });
 
+        wrapper.dataset.videoId = unit.id;
+
         button.addEventListener('click', () => {
             ctrl.switchVisibility(unit.id);
-            wrapper.classList.toggle('hidden');
-        });
+            // wrapper.classList.toggle('hidden');
 
-        wrapper.dataset.videoId = unit.id;
+            const elements = document.querySelectorAll(`[data-video-id="${unit.id}"]`) as any;
+
+            elements.forEach((e: any) => {
+                e.classList.toggle('hidden');
+            });
+        });
 
         const text = `${(unit.duration / unit.timescale).toFixed(1)}s`;
 
@@ -158,10 +171,12 @@ function initialization() {
         times.forEach((time: any) => {
             const [videoId, startTime] = time;
 
-            const element = document.querySelector(`[data-video-id="${videoId}"]`) as any;
-            const shiftSize = (startTime / 1000 / 60) * 100;
+            const elements = document.querySelectorAll(`[data-video-id="${videoId}"]`) as any;
 
-            element.firstElementChild.style.marginLeft = `${shiftSize.toFixed(1)}%`;
+            elements.forEach((e: any) => {
+                const shiftSize = (startTime / 1000 / 60) * 100;
+                e.firstElementChild.style.marginLeft = `${shiftSize.toFixed(1)}%`;
+            });
         });
     }
 
@@ -173,11 +188,16 @@ function initialization() {
 
         wrapper.classList.add('wrapper-video-block');
 
-        element.style.width = `${100}%`;
+        const { w, s } = sizes[focusedVideoId];
+
+        element.style.width = w;
         element.style.height = `${32}px`;
+        element.style.marginLeft = s;
         element.style.backgroundColor = '#f24747';
 
         element.classList.add('video-block');
+
+        wrapper.dataset.videoId = `${focusedVideoId}`;
 
         element.addEventListener('click', () => {
             if (focusedVideoId) {

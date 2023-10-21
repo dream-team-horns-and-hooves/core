@@ -40,9 +40,10 @@ export class Engine {
 
     nextVideo() {
         const order = this.videoSegments.getOrder();
+
         const current = order.findIndex(id => id === this.lastIdVideoThatWasPlayed);
 
-        if (this.incrementIdx === current + 1) return;
+        // if (this.incrementIdx === current + 1) return;
 
         this.incrementIdx = current;
 
@@ -83,8 +84,6 @@ export class Engine {
 
         const videoItem = this.videoSegments.getItemById(videoId);
         const api = this.storage.getVideoInstanceById(videoId);
-
-        console.log(videoId);
 
         this.setStatus('playing');
 
