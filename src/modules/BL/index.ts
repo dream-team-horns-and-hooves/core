@@ -7,10 +7,28 @@ const $play = document.getElementById('play');
 const $pause = document.getElementById('pause');
 const $export = document.getElementById('export');
 
+const $grayscale = document.getElementById('grayscale');
+const $none = document.getElementById('none');
+
+const $visibility = document.getElementById('timers');
+
 /*
     TODO: На потом
     - worker.terminate();
 */
+
+const positions: any[] = ['top', 'right', 'bottom', 'left', 'center'];
+let currentIndex = 0;
+
+function getNextElement() {
+    const element = positions[currentIndex];
+    currentIndex = (currentIndex + 1) % positions.length;
+    return element;
+}
+
+let focusedVideoId: number | null = null;
+
+const fragments: any = [];
 
 function initialization() {
     $fileInput.addEventListener('change', readFile);
@@ -18,6 +36,8 @@ function initialization() {
     $play.addEventListener('click', playCallback);
     $pause.addEventListener('click', pauseCallback);
     $export.addEventListener('click', exportCallback);
+    $grayscale.addEventListener('click', applyFilter);
+    $none.addEventListener('click', resetFilter);
 
     const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 
@@ -26,6 +46,7 @@ function initialization() {
     */
     canvas.width = 800;
     canvas.height = 450;
+    canvas.style.backgroundColor = '#000';
 
     let offscreen = canvas.transferControlToOffscreen();
 
@@ -40,10 +61,11 @@ function initialization() {
         const file = (event.target as HTMLInputElement).files[0];
 
         if (file.type === 'image/png' || file.type === 'image/jpeg') {
-            const blob = new Blob([file], { type: file.type });
+            if (focusedVideoId) {
+                const blob = new Blob([file], { type: file.type });
 
-            ctrl.addImage(blob);
-            createImageBlock(1);
+                ctrl.addImage({ videoId: focusedVideoId, blob });
+            }
 
             return;
         }
@@ -52,6 +74,14 @@ function initialization() {
             const buffer = await readVideoFileAsBuffer(file);
             ctrl.addVideo(buffer);
         }
+    }
+
+    function applyFilter() {
+        ctrl.applyFilter({ videoId: focusedVideoId, filter: 'grayscale' });
+    }
+
+    function resetFilter() {
+        ctrl.applyFilter({ videoId: focusedVideoId, filter: 'none' });
     }
 
     function playCallback() {
@@ -71,10 +101,13 @@ function initialization() {
     */
 
     function createVideoBlock(unit: any) {
+        console.log('unit', unit);
+
         const parent = document.getElementById('timelines__children');
 
         const wrapper = document.createElement('div');
         const element = document.createElement('div');
+        const button = document.createElement('button');
 
         wrapper.classList.add('wrapper-video-block');
 
@@ -89,6 +122,8 @@ function initialization() {
         element.classList.add('video-block');
 
         element.addEventListener('click', event => {
+            focusedVideoId = unit.id;
+
             const rect = element.getBoundingClientRect();
             const clickX = event.clientX - rect.left;
 
@@ -100,13 +135,37 @@ function initialization() {
             });
         });
 
-        element.textContent = `${(unit.duration / unit.timescale).toFixed(1)}s`;
+        button.addEventListener('click', () => {
+            ctrl.switchVisibility(unit.id);
+            wrapper.classList.toggle('hidden');
+        });
 
+        wrapper.dataset.videoId = unit.id;
+
+        const text = `${(unit.duration / unit.timescale).toFixed(1)}s`;
+
+        element.textContent = text;
+        button.textContent = text;
+
+        fragments.push(wrapper);
+
+        $visibility.append(button);
         wrapper.append(element);
         parent.append(wrapper);
     }
 
-    function createImageBlock(unit: any) {
+    function updatePosition(times: any) {
+        times.forEach((time: any) => {
+            const [videoId, startTime] = time;
+
+            const element = document.querySelector(`[data-video-id="${videoId}"]`) as any;
+            const shiftSize = (startTime / 1000 / 60) * 100;
+
+            element.firstElementChild.style.marginLeft = `${shiftSize.toFixed(1)}%`;
+        });
+    }
+
+    function createImageBlock(id: number) {
         const parent = document.getElementById('timelines__children');
 
         const wrapper = document.createElement('div');
@@ -120,6 +179,12 @@ function initialization() {
 
         element.classList.add('video-block');
 
+        element.addEventListener('click', () => {
+            if (focusedVideoId) {
+                ctrl.changeImagePosition({ imageId: id, position: getNextElement() });
+            }
+        });
+
         wrapper.append(element);
         parent.append(wrapper);
     }
@@ -130,6 +195,16 @@ function initialization() {
     ctrl.onRenderVideoSegment(segment => {
         createVideoBlock(segment);
     });
+
+    ctrl.onRecalculateTimeAfterChangeVisibility(({ times }) => {
+        updatePosition(times);
+    });
+
+    ctrl.onRenderImageSegment(({ id }) => {
+        createImageBlock(id);
+    });
+
+    ctrl.onPlaybackTime(data => console.log('onPlaybackTime', data));
 
     /*
         Скачивание

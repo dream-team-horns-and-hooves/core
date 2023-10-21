@@ -5,13 +5,17 @@ const WorkerEvent = {
     APPLY_FILTER_TO_VIDEO: 'APPLY_FILTER_TO_VIDEO',
     PLAY: 'PLAY',
     PAUSE: 'PAUSE',
+    SWITCH_VISIBILITY_STATE: 'SWITCH_VISIBILITY_STATE',
     GET_PREVIEW_FRAME_FROM_SELECTED_VIDEO: 'GET_PREVIEW_FRAME_FROM_SELECTED_VIDEO',
+    CHANGE_IMAGE_POSITION: 'CHANGE_IMAGE_POSITION',
     EXPORT: 'EXPORT',
 } as const;
 
 export type Quality = '1080р' | '720р' | '480р';
 
-export type Filters = 'grayscale';
+export type Filters = 'grayscale' | 'none';
+
+export type ImagePosition = 'top' | 'right' | 'bottom' | 'left' | 'center';
 
 export type WorkerEventTypes = keyof typeof WorkerEvent;
 
@@ -43,10 +47,20 @@ export type AddVideoEvent = CustomEvent<(typeof WorkerEvent)['ADD_VIDEO'], AddVi
 
 /**/
 interface AddImageEventPayload {
+    videoId: number;
+    position?: ImagePosition;
     blob: Blob;
 }
 
 export type AddImageEvent = CustomEvent<(typeof WorkerEvent)['ADD_IMAGE'], AddImageEventPayload>;
+
+/**/
+interface ImagePositionEventPayload {
+    imageId: number;
+    position: ImagePosition;
+}
+
+export type ImagePositionEvent = CustomEvent<(typeof WorkerEvent)['CHANGE_IMAGE_POSITION'], ImagePositionEventPayload>;
 
 /**/
 export type PlayEvent = CustomEvent<(typeof WorkerEvent)['PLAY']>;
@@ -81,6 +95,13 @@ export interface FilterEventPayload {
 export type FilterEvent = CustomEvent<(typeof WorkerEvent)['APPLY_FILTER_TO_VIDEO'], FilterEventPayload>;
 
 /**/
+export interface VisibilityEventPayload {
+    videoId: number;
+}
+
+export type VisibilityEvent = CustomEvent<(typeof WorkerEvent)['SWITCH_VISIBILITY_STATE'], VisibilityEventPayload>;
+
+/**/
 export type WorkerEvents =
     | InitializationEvent
     | AddVideoEvent
@@ -89,7 +110,9 @@ export type WorkerEvents =
     | PauseEvent
     | PreviewEvent
     | FilterEvent
-    | ExportEvent;
+    | ExportEvent
+    | VisibilityEvent
+    | ImagePositionEvent;
 
 /*
     События To Client
@@ -97,10 +120,14 @@ export type WorkerEvents =
 
 const ClientEvent = {
     RENDER_VIDEO_FRAGMENT: 'RENDER_VIDEO_FRAGMENT',
+    RENDER_IMAGE_FRAGMENT: 'RENDER_IMAGE_FRAGMENT',
+    RECALCULATE_TIME: 'RECALCULATE_TIME',
+    PLAYBACK_TIME: 'PLAYBACK_TIME',
 } as const;
 
 export type ClientEventTypes = keyof typeof ClientEvent;
 
+/**/
 interface RenderVideoFragmentEventPayload {
     id: number;
     duration: number;
@@ -113,4 +140,29 @@ export type RenderVideoFragmentEvent = CustomEvent<
     RenderVideoFragmentEventPayload
 >;
 
-export type ClientEvents = RenderVideoFragmentEvent;
+/**/
+interface RenderImageFragmentEventPayload {
+    id: number;
+}
+
+export type RenderImageFragmentEvent = CustomEvent<
+    (typeof ClientEvent)['RENDER_IMAGE_FRAGMENT'],
+    RenderImageFragmentEventPayload
+>;
+
+/**/
+export interface RecalculateTimeEventPayload {
+    times: [number, number][];
+}
+
+export type RecalculateTimeEvent = CustomEvent<(typeof ClientEvent)['RECALCULATE_TIME'], RecalculateTimeEventPayload>;
+
+export interface PlaybackTimeEventPayload {
+    videoId: number;
+    timestamp: number;
+}
+
+export type PlaybackTimeEvent = CustomEvent<(typeof ClientEvent)['PLAYBACK_TIME'], PlaybackTimeEventPayload>;
+
+/**/
+export type ClientEvents = RenderVideoFragmentEvent | RecalculateTimeEvent | RenderImageFragmentEvent;

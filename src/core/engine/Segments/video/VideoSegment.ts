@@ -1,3 +1,5 @@
+import { Filters } from '@/core/multimedia-controller/types';
+
 export class VideoSegment {
     id: number;
     start: number;
@@ -12,15 +14,29 @@ export class VideoSegment {
     lastFrameIdx: number = 0;
     endFrameIdx: number = 0;
 
-    constructor(opts: any) {
+    position: number = null;
+
+    filter: Filters | null = null;
+
+    status: 'full' | 'slice';
+
+    constructor(opts: any, position: number) {
+        this.position = position;
+
         this.id = opts.id;
         this.start = opts.start;
         this.end = opts.end;
         this.duration = opts.duration;
         this.timescale = opts.timescale;
-        this.totalSamples = opts.totalSamples;
+        this.totalSamples = opts.countChunks;
 
         this.endFrameIdx = this.totalSamples - 1;
+
+        this.status = 'full';
+    }
+
+    war(status: 'full' | 'slice') {
+        this.status = status;
     }
 
     setNew(keyIdx: number, idx: number) {
@@ -49,5 +65,18 @@ export class VideoSegment {
         console.log('PAUSE WITH ', idx);
 
         this.lastFrameIdx = idx;
+    }
+
+    toggleVisibility() {
+        this.isVisible = !this.isVisible;
+    }
+
+    setTime(start: number, end: number) {
+        this.start = start;
+        this.end = end;
+    }
+
+    applyFilter(filter: Filters) {
+        this.filter = filter;
     }
 }

@@ -1,11 +1,18 @@
 import type {
-    WorkerEventTypes,
     ClientEventTypes,
+    WorkerEventTypes,
     ClientEvents,
-    RenderVideoFragmentEvent,
+    ImagePosition,
     Quality,
-    PreviewEventPayload,
-    FilterEventPayload,
+    AddImageEvent,
+    ImagePositionEvent,
+} from './types';
+import type { PreviewEventPayload, FilterEventPayload } from './types';
+import type {
+    RenderVideoFragmentEvent,
+    RecalculateTimeEvent,
+    RenderImageFragmentEvent,
+    PlaybackTimeEvent,
 } from './types';
 
 type ClientCallback<T> = (payload: T) => void;
@@ -64,12 +71,20 @@ export class MultimediaController {
         this.sendMessageToWorker('ADD_VIDEO', { buffer: videoBuffer });
     }
 
-    public addImage(imageBlob: Blob) {
-        this.sendMessageToWorker('ADD_IMAGE', { blob: imageBlob });
+    public addImage(imageData: AddImageEvent['payload']) {
+        this.sendMessageToWorker('ADD_IMAGE', imageData);
+    }
+
+    public changeImagePosition(imagePositionData: ImagePositionEvent['payload']) {
+        this.sendMessageToWorker('CHANGE_IMAGE_POSITION', imagePositionData);
     }
 
     public export(quality: Quality = '720р') {
         this.sendMessageToWorker('ADD_IMAGE', { quality });
+    }
+
+    public switchVisibility(videoId: number) {
+        this.sendMessageToWorker('SWITCH_VISIBILITY_STATE', { videoId });
     }
 
     /*
@@ -78,5 +93,17 @@ export class MultimediaController {
 
     onRenderVideoSegment(cb: ClientCallback<RenderVideoFragmentEvent['payload']>) {
         this.callbacks.set('RENDER_VIDEO_FRAGMENT', cb);
+    }
+
+    onRenderImageSegment(cb: ClientCallback<RenderImageFragmentEvent['payload']>) {
+        this.callbacks.set('RENDER_IMAGE_FRAGMENT', cb);
+    }
+
+    onRecalculateTimeAfterChangeVisibility(cb: ClientCallback<RecalculateTimeEvent['payload']>) {
+        this.callbacks.set('RECALCULATE_TIME', cb);
+    }
+
+    onPlaybackTime(cb: ClientCallback<PlaybackTimeEvent['payload']>) {
+        this.callbacks.set('PLAYBACK_TIME', cb);
     }
 }
