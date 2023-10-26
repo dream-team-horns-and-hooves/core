@@ -53,7 +53,16 @@ export class MediaDecoder {
      *
      * @public
      */
-    public processMedia() {
-        this.decoder.startDecode();
+    public async processMedia() {
+        // return await this.decoder.startDecode();
+    }
+
+    public async getChunks() {
+        return Promise.resolve();
+        // return await this.decoder.getChunks();
+    }
+
+    public getDecoder() {
+        return this.decoder.getVideoDecoder();
     }
 }

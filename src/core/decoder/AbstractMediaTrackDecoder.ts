@@ -73,7 +73,8 @@ export abstract class AbstractMediaTrackDecoder<T> {
      * callback-функция, используемая для отправки декодированных фреймов.
      * @protected
      */
-    protected _sendFramesCallback: (result: DecodedFramesResult<T>) => void;
+    // protected _sendFramesCallback: (result: DecodedFramesResult<T>) => void;
+    protected _sendFramesCallback: (frame: any) => void;
 
     /**
      * Создает экземпляр AbstractMediaTrackDecoder.
@@ -108,13 +109,15 @@ export abstract class AbstractMediaTrackDecoder<T> {
     abstract getTrackInfo(): void;
 
     /**
+     * !!!! Избавиться от any
+     *
      * Получает и обрабатывает готовые для декодирования выборки медиа-трека.
      * Например, создание EncodedVideoChunk или EncodedAudioChunk. Вызов decode-метода.
      *
      * @abstract
      * @returns {Promise<GettingSamplesStatus>} Promise, который разрешается после успешной обработки выборок.
      */
-    abstract getReadySamples(): Promise<GettingSamplesStatus>;
+    abstract getReadySamples(): Promise<any>;
 
     /**
      * Обработчик завершения демультиплексирования медиа-трека.
@@ -129,6 +132,7 @@ export abstract class AbstractMediaTrackDecoder<T> {
      * @param {(result: DecodedFramesResult<T>) => void} callback - callback для отправки декодированных кадров.
      */
     public onFrames(callback: (result: DecodedFramesResult<T>) => void) {
+        console.log('SUB');
         this._sendFramesCallback = callback;
     }
 
@@ -137,13 +141,23 @@ export abstract class AbstractMediaTrackDecoder<T> {
      *
      * @protected
      */
-    protected sendFrames() {
+    // protected sendFrames() {
+    //     if (this._sendFramesCallback == null) return;
+
+    //     if (this.isFrameOutputIntervalReached || (this.isDecodingComplete && this.frames.length > 0)) {
+    //         this._sendFramesCallback({ value: this.frames, done: false });
+    //         this.frames.length = 0;
+    //     }
+    // }
+    protected sendFrames(frame: any) {
         if (this._sendFramesCallback == null) return;
 
-        if (this.isFrameOutputIntervalReached || (this.isDecodingComplete && this.frames.length > 0)) {
-            this._sendFramesCallback({ value: this.frames, done: false });
-            this.frames.length = 0;
-        }
+        this._sendFramesCallback(frame);
+
+        // if (this.isFrameOutputIntervalReached || (this.isDecodingComplete && this.frames.length > 0)) {
+
+        //     this.frames.length = 0;
+        // }
     }
 
     /**

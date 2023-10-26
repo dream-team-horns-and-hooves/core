@@ -6,6 +6,10 @@ import type { VideoTrackInfo } from '../types/demuxer';
 
 const sleep = async (ms: number) => await new Promise(res => setTimeout(res, ms));
 
+// const Convert = () =>
+
+// const frameIndex = Math.round(timestamp / 35) % frames.length;
+
 /**
  * Класс `VideoTrackDecoder` представляет собой декодер видео-треков.
  * Он наследует абстрактный класс `AbstractMediaTrackDecoder`.
@@ -13,6 +17,8 @@ const sleep = async (ms: number) => await new Promise(res => setTimeout(res, ms)
 export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFrame> {
     private decoder: VideoDecoder;
     private trackInfo: VideoTrackInfo;
+
+    chunks: EncodedVideoChunk[] = [];
 
     /**
      * Создает экземпляр класса `VideoTrackDecoder`.
@@ -37,12 +43,29 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
             output: videoFrame => {
                 this.saveFrame(videoFrame);
             },
-            error: e => console.error('Video Decode Error: ', e),
+            error: e => {
+                console.log('Video Decode Error: ', e);
+                console.dir(e);
+            },
         });
 
-        const config = {
+        /*
+            TODO: Заменить на
+
+            const { supported } = await VideoDecoder.isConfigSupported(config);
+            if (supported) {
+                const decoder = new VideoDecoder(init);
+                decoder.configure(config);
+            } else {
+                Try another config.
+            }
+        */
+
+        const config: VideoDecoderConfig = {
             codec: this.trackInfo.codec,
             description: this.trackInfo.extradata,
+            hardwareAcceleration: 'prefer-hardware',
+            optimizeForLatency: true,
         };
 
         const isConfigSupported = await VideoDecoder.isConfigSupported(config);
@@ -62,24 +85,21 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
         return this.demuxer.getVideoTrackInfo();
     }
 
-    /**
-     * @returns {Promise<GettingSamplesStatus>} Promise, разрешающийся после получения samples.
-     * @public
-     */
-    public async getReadySamples(): Promise<GettingSamplesStatus> {
+    public getDecoder() {
+        return this.decoder;
+    }
+
+    public async getReadySamples(): Promise<EncodedVideoChunk[]> {
         return new Promise(resolve => {
             this.demuxer.demultiplex(this.trackInfo.id, samples => {
                 this.samplesCount += samples.length;
 
                 samples.forEach(sample => {
                     const chunk = this.makeChunk(sample);
-                    this.decoder.decode(chunk);
+                    this.chunks.push(chunk);
                 });
 
-                if (this.samplesCount === this.trackInfo.totalSamples) {
-                    this.emitter.emit('demuxing-complete');
-                    resolve({ status: 'ok' });
-                }
+                resolve(this.chunks);
             });
         });
     }
@@ -91,26 +111,7 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      * @private
      */
     private async saveFrame(frame: VideoFrame) {
-        const frameInfo = {
-            duration: frame.duration,
-            timestamp: frame.timestamp,
-        };
-
-        createImageBitmap(frame).then(async img => {
-            this.decodedFramesCount += 1;
-
-            const decodedVideoFrame = Object.assign(frameInfo, { image: img });
-            this.frames.push(decodedVideoFrame);
-
-            frame.close();
-            this.sendFrames();
-
-            await sleep(10);
-
-            if (this.isDecodingComplete) {
-                this.emitter.emit('decoded-complete');
-            }
-        });
+        this.sendFrames(frame);
     }
 
     /**
@@ -121,15 +122,12 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      * @private
      */
     private makeChunk(sample: VideoSample): EncodedVideoChunk {
-        const pts_us = (sample.cts * 1_000_000) / sample.timescale;
-        const duration_us = (sample.duration * 1_000_000) / sample.timescale;
-
         const type = sample.is_sync ? 'key' : 'delta';
 
         return new EncodedVideoChunk({
             type: type,
-            timestamp: pts_us,
-            duration: duration_us,
+            timestamp: sample.dts,
+            duration: sample.duration,
             data: sample.data,
         });
     }
@@ -139,8 +137,13 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      */
     protected async onDemuxComplete() {
         console.log('VIDEO onDemuxComplete');
-        await this.decoder.flush();
-        this.demuxer.deleteUsedVideoSamples(this.trackInfo.id, this.trackInfo.totalSamples);
+
+        try {
+            await this.decoder.flush();
+            // this.demuxer.deleteUsedVideoSamples(this.trackInfo.id, this.trackInfo.totalSamples);
+        } catch (e) {
+            console.log(e);
+        }
     }
 
     /**
@@ -148,9 +151,13 @@ export class VideoTrackDecoder extends AbstractMediaTrackDecoder<DecodedVideoFra
      */
     protected async onDecodeComplete() {
         console.log('VIDEO onDecodeComplete');
-        super.onDecodeComplete();
+        // super.onDecodeComplete();
 
-        await this.decoder.flush();
-        this.decoder.close();
+        // try {
+        //     await this.decoder.flush();
+        //     this.decoder.close();
+        // } catch(e) {
+        //     console.log(e)
+        // }
     }
 }

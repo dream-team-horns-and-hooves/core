@@ -1,0 +1,26 @@
+function updateTimeline(currentTime: number) {
+    const currentTimeSpan = document.getElementById('currentTime');
+    const progressBar = document.querySelector('.progress') as HTMLSpanElement;
+
+    currentTimeSpan.textContent = `${currentTime.toFixed(0)}`;
+
+    const progress = (currentTime / 60_000) * 100;
+    progressBar.style.width = progress + '%';
+}
+
+$timeline.addEventListener('click', event => {
+    const rect = $timeline.getBoundingClientRect();
+    const clickX = event.clientX - rect.left;
+
+    const timestamp = (clickX / rect.width) * 60_000;
+
+    console.log('Timestamp (milliseconds):', timestamp);
+});
+
+if (type === 'I_DECODE_ONE_FRAME_I_HOPE') {
+    totalDuration += payload.frameDuration;
+
+    const progress = (totalDuration / payload.framerate / 60_000) * 100;
+
+    progressBar.style.width = progress + '%';
+}

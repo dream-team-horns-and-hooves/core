@@ -12,6 +12,8 @@ export class AudioTrackDecoder extends AbstractMediaTrackDecoder<DecodedAudioFra
     private decoder: AudioDecoder;
     private trackInfo: AudioTrackInfo | null;
 
+    private chunks: EncodedAudioChunk[] = [];
+
     /**
      * Создает экземпляр класса `AudioTrackDecoder`.
      *
@@ -78,8 +80,8 @@ export class AudioTrackDecoder extends AbstractMediaTrackDecoder<DecodedAudioFra
      * @returns {Promise<GettingSamplesStatus>} Promise, разрешающийся после получения samples.
      * @public
      */
-    public async getReadySamples(): Promise<GettingSamplesStatus> {
-        if (this.status !== 'initialized') return Promise.resolve({ status: 'wrong' });
+    public async getReadySamples(): Promise<EncodedAudioChunk[] | null> {
+        if (this.status !== 'initialized') return Promise.resolve(null);
 
         return new Promise(resolve => {
             this.demuxer.demultiplex(this.trackInfo.id, samples => {
@@ -87,12 +89,12 @@ export class AudioTrackDecoder extends AbstractMediaTrackDecoder<DecodedAudioFra
 
                 samples.forEach(sample => {
                     const chunk = this.makeChunk(sample);
-                    this.decoder.decode(chunk);
+                    this.chunks.push(chunk);
                 });
 
                 if (this.samplesCount === this.trackInfo.totalSamples) {
                     this.emitter.emit('demuxing-complete');
-                    resolve({ status: 'ok' });
+                    resolve(this.chunks);
                 }
             });
         });
@@ -126,7 +128,7 @@ export class AudioTrackDecoder extends AbstractMediaTrackDecoder<DecodedAudioFra
         this.frames.push(frame);
         this.decodedFramesCount += 1;
 
-        this.sendFrames();
+        // this.sendFrames();
 
         if (this.isDecodingComplete) {
             this.emitter.emit('decoded-complete');
