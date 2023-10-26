@@ -8,6 +8,7 @@ const $pause = document.getElementById('pause');
 const $export = document.getElementById('export');
 
 const $grayscale = document.getElementById('grayscale');
+const $sepia = document.getElementById('sepia');
 const $none = document.getElementById('none');
 
 const $visibility = document.getElementById('timers');
@@ -39,6 +40,7 @@ function initialization() {
     $pause.addEventListener('click', pauseCallback);
     $export.addEventListener('click', exportCallback);
     $grayscale.addEventListener('click', applyFilter);
+    $sepia.addEventListener('click', applyFilter2);
     $none.addEventListener('click', resetFilter);
 
     const canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -66,7 +68,7 @@ function initialization() {
             if (focusedVideoId) {
                 const blob = new Blob([file], { type: file.type });
 
-                ctrl.addImage({ videoId: focusedVideoId, blob });
+                ctrl.addImage({ videoId: focusedVideoId.toString(), blob });
             }
 
             return;
@@ -79,11 +81,15 @@ function initialization() {
     }
 
     function applyFilter() {
-        ctrl.applyFilter({ videoId: focusedVideoId, filter: 'grayscale' });
+        ctrl.applyFilter({ videoId: focusedVideoId.toString(), filter: 'grayscale' });
+    }
+
+    function applyFilter2() {
+        ctrl.applyFilter({ videoId: focusedVideoId.toString(), filter: 'sepia' });
     }
 
     function resetFilter() {
-        ctrl.applyFilter({ videoId: focusedVideoId, filter: 'none' });
+        ctrl.applyFilter({ videoId: focusedVideoId.toString(), filter: 'none' });
     }
 
     function playCallback() {
@@ -103,8 +109,6 @@ function initialization() {
     */
 
     function createVideoBlock(unit: any) {
-        console.log('unit', unit);
-
         const parent = document.getElementById('timelines__children');
 
         const wrapper = document.createElement('div');
@@ -180,7 +184,7 @@ function initialization() {
         });
     }
 
-    function createImageBlock(id: number) {
+    function createImageBlock(id: string) {
         const parent = document.getElementById('timelines__children');
 
         const wrapper = document.createElement('div');

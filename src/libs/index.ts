@@ -1,2 +1,2 @@
-export { generateUUID } from './generateUUID';
+export { generateId } from './generateId';
 export { readVideoFileAsBuffer } from './readVideoFileAsBuffer';

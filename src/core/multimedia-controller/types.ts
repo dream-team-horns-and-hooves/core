@@ -13,7 +13,7 @@ const WorkerEvent = {
 
 export type Quality = '1080р' | '720р' | '480р';
 
-export type Filters = 'grayscale' | 'none';
+export type ImageFilter = 'grayscale' | 'sepia' | 'none';
 
 export type ImagePosition = 'top' | 'right' | 'bottom' | 'left' | 'center';
 
@@ -47,7 +47,7 @@ export type AddVideoEvent = CustomEvent<(typeof WorkerEvent)['ADD_VIDEO'], AddVi
 
 /**/
 interface AddImageEventPayload {
-    videoId: number;
+    videoId: string;
     position?: ImagePosition;
     blob: Blob;
 }
@@ -56,7 +56,7 @@ export type AddImageEvent = CustomEvent<(typeof WorkerEvent)['ADD_IMAGE'], AddIm
 
 /**/
 interface ImagePositionEventPayload {
-    imageId: number;
+    imageId: string;
     position: ImagePosition;
 }
 
@@ -77,7 +77,7 @@ export type ExportEvent = CustomEvent<(typeof WorkerEvent)['EXPORT'], ExportEven
 
 /**/
 export interface PreviewEventPayload {
-    videoId: number;
+    videoId: string;
     timestamp: number;
 }
 
@@ -88,15 +88,15 @@ export type PreviewEvent = CustomEvent<
 
 /**/
 export interface FilterEventPayload {
-    videoId: number;
-    filter: Filters;
+    videoId: string;
+    filter: ImageFilter;
 }
 
 export type FilterEvent = CustomEvent<(typeof WorkerEvent)['APPLY_FILTER_TO_VIDEO'], FilterEventPayload>;
 
 /**/
 export interface VisibilityEventPayload {
-    videoId: number;
+    videoId: string;
 }
 
 export type VisibilityEvent = CustomEvent<(typeof WorkerEvent)['SWITCH_VISIBILITY_STATE'], VisibilityEventPayload>;
@@ -143,7 +143,7 @@ export type RenderVideoFragmentEvent = CustomEvent<
 
 /**/
 interface RenderImageFragmentEventPayload {
-    id: number;
+    id: string;
 }
 
 export type RenderImageFragmentEvent = CustomEvent<
@@ -159,7 +159,7 @@ export interface RecalculateTimeEventPayload {
 export type RecalculateTimeEvent = CustomEvent<(typeof ClientEvent)['RECALCULATE_TIME'], RecalculateTimeEventPayload>;
 
 export interface PlaybackTimeEventPayload {
-    videoId: number;
+    videoId: string;
     timestamp: number;
 }
 

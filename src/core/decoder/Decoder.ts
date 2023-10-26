@@ -81,20 +81,26 @@ export class Decoder {
     }
 
     /**
-     * Начинает процесс декодирования медиа-данных.
+     * Получить видео-decoder
      * @public
      */
-    async getMediaChunks() {
-        const videoChunks = await this.videoDecoder.getReadySamples();
-        const audioChunks = await this.audioDecoder.getReadySamples();
-
-        return {
-            videoChunks,
-            audioChunks,
-        };
+    getVideoDecoder() {
+        return this.videoDecoder.getDecoder();
     }
 
-    getVideoDecoder() {
-        return this.videoDecoder.vDecoder;
+    /**
+     * Начинает процесс декодирования видео-данных и возвращает результат
+     * @public
+     */
+    async getReadyVideoChunks() {
+        return await this.videoDecoder.getReadySamples();
+    }
+
+    /**
+     * Начинает процесс декодирования аудио-данных и возвращает результат
+     * @public
+     */
+    async getReadyAudioChunks() {
+        return await this.audioDecoder.getReadySamples();
     }
 }

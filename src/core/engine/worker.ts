@@ -1,28 +1,32 @@
+import { PreviewCanvas } from './Preview';
+import { Segments } from './Segments';
 import { Engine } from './Engine';
 
-import { PreviewCanvas } from './Canvas';
-import { Storage } from './Storage';
-
-import { VideoSegments } from './Segments/video';
-import { ImageSegments } from './Segments/images';
-
-import { Builder } from '../export';
+import { Storage } from '../storage';
 
 import type { WorkerEvents } from '../multimedia-controller/types';
 
 const previewCanvas = new PreviewCanvas();
-const videoSegments = new VideoSegments();
-const imageSegments = new ImageSegments();
-
 const storage = new Storage();
 
-const builder = new Builder();
+const segments = new Segments(storage);
 
 const engine = new Engine({
     canvas: previewCanvas,
-    storage: storage,
-    videoSegments: videoSegments,
-    imageSegments: imageSegments,
+    segments,
+});
+
+segments.onVideoAdded(data => {
+    self.postMessage({ type: 'RENDER_VIDEO_FRAGMENT', payload: data });
+});
+
+segments.onImageAdded(data => {
+    self.postMessage({ type: 'RENDER_IMAGE_FRAGMENT', payload: { id: data } });
+});
+
+segments.onTimePositionUpdated(data => {
+    console.log(data)
+    self.postMessage({ type: 'RECALCULATE_TIME', payload: { times: data } });
 });
 
 self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
@@ -36,87 +40,58 @@ self.onmessage = async function (event: MessageEvent<WorkerEvents>) {
         }
         case 'ADD_VIDEO': {
             console.log('ADD_VIDEO', payload);
-
-            const baseInfo = await storage.addVideoToStorage(payload.buffer);
-            const segmentInfoForRender = videoSegments.setSegment(baseInfo);
-
-            engine.resetRender();
-
-            self.postMessage({ type: 'RENDER_VIDEO_FRAGMENT', payload: segmentInfoForRender });
+            segments.parseMediaSegment(payload.buffer);
             break;
         }
         case 'ADD_IMAGE': {
             console.log('ADD_IMAGE', payload);
-            const imageId = await imageSegments.add({ ...payload, position: 'center' });
-            engine.renderWithSavedPreview();
-            self.postMessage({ type: 'RENDER_IMAGE_FRAGMENT', payload: { id: imageId } });
+            segments.createImageSegment(payload.videoId, payload.blob);
             break;
         }
         case 'CHANGE_IMAGE_POSITION': {
             console.log('CHANGE_IMAGE_POSITION', payload);
-            engine.updatePositionImageOnCanvas(payload.imageId, payload.position);
-            engine.renderWithSavedPreview();
+            segments.changeImagePosition(payload.imageId, payload.position);
             break;
         }
         case 'PLAY': {
-            console.log('PLAY', payload);
-            engine.iWantToRender();
+            console.log('PLAY');
+            engine.start();
             break;
         }
         case 'PAUSE': {
-            console.log('PAUSE', payload);
-            engine.iWantToPauseRender();
+            console.log('PAUSE');
+            engine.pause();
             break;
         }
         case 'SWITCH_VISIBILITY_STATE': {
             console.log('SWITCH_VISIBILITY_STATE', payload);
-            videoSegments.switchVisibility(payload.videoId);
-
-            const order = videoSegments.getOrder();
-
-            engine.resetRender();
-
-            if (order.length > 0) {
-                engine.renderFirstFrame(order[0]);
-            }
-
-            if (order.length === 0) {
-                engine.idle();
-            }
-
-            const times = order.map((videoId: number) => {
-                const segment = videoSegments.getItemById(videoId);
-                return [videoId, segment.start];
-            });
-
-            self.postMessage({ type: 'RECALCULATE_TIME', payload: { times } });
+            segments.changeDisplayOrder(payload.videoId);
             break;
         }
         case 'APPLY_FILTER_TO_VIDEO': {
             console.log('APPLY_FILTER_TO_VIDEO', payload);
-            if (payload.videoId == null) return;
-            engine.applyFilter(payload.videoId, payload.filter);
+            segments.changeVideoSegmentFilter(payload.videoId, payload.filter);
             break;
         }
         case 'GET_PREVIEW_FRAME_FROM_SELECTED_VIDEO': {
             console.log('GET_PREVIEW_FRAME_FROM_SELECTED_VIDEO', payload);
-            engine.renderPreview(payload.videoId, payload.timestamp);
+            engine.showPreview(payload.videoId, payload.timestamp);
             break;
         }
         case 'EXPORT': {
             console.log('EXPORT', payload);
-            // engine.resetRender();
+            // engine.test();
 
-            builder.init(videoSegments, imageSegments, storage);
+            // builder.init(videoSegments, imageSegments, storage);
 
-            const result: ArrayBuffer = await builder.start();
+            // const result: ArrayBuffer = await builder.start();
 
-            self.postMessage({
-                type: 'FINISH',
-                payload: {
-                    buffer: result,
-                },
-            });
+            // self.postMessage({
+            //     type: 'FINISH',
+            //     payload: {
+            //         buffer: result,
+            //     },
+            // });
             break;
         }
         default:

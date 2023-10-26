@@ -1,435 +1,492 @@
-import type { PreviewCanvas } from './Canvas';
-import type { Storage } from './Storage';
-import type { VideoStorageUnit } from './Storage/VideoStorageUnit';
-import type { VideoSegments } from './Segments/video';
-import type { VideoSegment } from './Segments/video/VideoSegment';
-import type { ImageSegments } from './Segments/images';
-import { Filters, ImagePosition } from '../multimedia-controller/types';
+import type { PreviewCanvas } from './Preview';
+
+import { ImageFilter, ImagePosition } from '../multimedia-controller/types';
+
+import type { Segments } from './Segments';
+import { ObjectDraw } from './Preview/PreviewCanvas';
+import { SegmentEngine, VideoSegmentInfo } from './Segments/Segments';
 
 interface Options {
     canvas: PreviewCanvas;
-    storage: Storage;
-    videoSegments: VideoSegments;
-    imageSegments: ImageSegments;
+    segments: Segments;
 }
 
+type WhatFrame = 'last' | 'current';
+
+class VideoFrameQueue {
+    decodedFrames: VideoFrame[] = [];
+    lastDecodedFrame: VideoFrame | null = null;
+
+    append(frame: VideoFrame): void {
+        this.decodedFrames.push(frame);
+
+        if (this.lastDecodedFrame) {
+            this.lastDecodedFrame.close();
+        }
+    }
+
+    take(): VideoFrame {
+        const frame = this.decodedFrames.shift();
+        this.lastDecodedFrame = frame;
+
+        return frame;
+    }
+
+    takeLastDecodedFrame() {
+        return this.lastDecodedFrame;
+    }
+
+    clear() {
+        this.decodedFrames = [];
+
+        if (this.lastDecodedFrame) {
+            this.lastDecodedFrame.close();
+            this.lastDecodedFrame = null;
+        }
+    }
+}
+
+type VideoSegmentStatus = 'fulled' | 'sliced';
+
+class Trace {
+    private lastKeyFrameIdx: number = 0;
+    private lastFrameIdx: number = 0;
+    private endFrameIdx: number;
+
+    private status: VideoSegmentStatus = 'fulled';
+
+    constructor(totalChunks: number) {
+        this.endFrameIdx = totalChunks - 1;
+    }
+
+    setTraceTrack(keyIdx: number, idx: number) {
+        this.status = 'sliced';
+        this.lastKeyFrameIdx = keyIdx;
+        this.lastFrameIdx = idx;
+    }
+
+    setLastTrackPont(idx: number) {
+        this.lastFrameIdx = idx;
+    }
+
+    getStatus() {
+        return this.status;
+    }
+
+    lastProcessingTrack() {
+        return {
+            start: this.lastKeyFrameIdx,
+            past: this.lastFrameIdx,
+            end: this.endFrameIdx,
+        };
+    }
+
+    watchingMovementTrace(type: 'key' | 'delta', idx: number) {
+        if (type === 'key') {
+            this.lastKeyFrameIdx = idx;
+        }
+
+        this.lastFrameIdx = idx;
+    }
+
+    resetTrace() {
+        this.status = 'fulled';
+        this.lastKeyFrameIdx = 0;
+        this.lastFrameIdx = 0;
+    }
+}
+
+class TraceSegments {
+    traces: Map<string, Trace> = new Map();
+
+    create(videoInfo: VideoSegmentInfo) {
+        const { id, totalChunks } = videoInfo;
+        const trace = new Trace(totalChunks);
+
+        this.traces.set(id, trace);
+    }
+
+    getTrace(videoId: string) {
+        return this.traces.get(videoId);
+    }
+
+    setNewTrackTrace(videoId: string, track: { keyIdx: number; idx: number }) {
+        const trace = this.getTrace(videoId);
+
+        trace.setTraceTrack(track.keyIdx, track.idx);
+        this.resetTraceExcept(videoId);
+    }
+
+    resetTraceExcept(videoId: string) {
+        Array.from(this.traces.keys()).forEach(id => {
+            if (id !== videoId) {
+                this.getTrace(id).resetTrace();
+            }
+        });
+    }
+
+    resetTraces() {
+        Array.from(this.traces.values()).forEach(trace => trace.resetTrace());
+    }
+}
+
+type EngineStatus = 'pending' | 'playing' | 'pausing' | 'show-preview';
+
 export class Engine {
+    /*
+     ****
+     */
     canvas: PreviewCanvas;
-    storage: Storage;
-    videoSegments: VideoSegments;
-    imageSegments: ImageSegments;
+    segments: Segments;
+    traces: TraceSegments;
 
-    lastIdVideoThatWasPlayed: number = null;
-    incrementIdx: number = -1;
+    /*
+     *****
+     */
+    lastStatus: EngineStatus | null = null;
+    status: EngineStatus = 'pending';
 
-    lastStatus: 'pending' | 'playing' | 'pausing' | 'piss' = 'pending';
-    status: 'pending' | 'playing' | 'pausing' | 'piss' = 'pending';
+    queue: VideoFrameQueue;
+    currentPlayingVideoId: string = null;
 
-    previewCounter: number = 0;
-    previewTimestamp: number = 0;
+    constructor({ canvas, segments }: Options) {
+        this.canvas = canvas;
+        this.segments = segments;
 
-    lastPreview: VideoFrame = null;
-    lastPlayingFrame: VideoFrame = null;
+        this.queue = new VideoFrameQueue();
+        this.traces = new TraceSegments();
 
-    constructor(opts: Options) {
-        this.canvas = opts.canvas;
-        this.storage = opts.storage;
-        this.videoSegments = opts.videoSegments;
-        this.imageSegments = opts.imageSegments;
+        /*
+            Подписка на добавление сегментов
+        */
+        this.segments.onVideoAdded(data => this.traces.create(data));
+        this.segments.onImageAdded(() => this.renderFromLastSavedFrame());
+
+        /*
+            Подписка на изменение сегментов
+        */
+        this.segments.onImagePositionChange(() => this.renderFromLastSavedFrame());
+        this.segments.onFilterChange(() => this.renderFromLastSavedFrame());
+
+        /*
+            Подписка на изменение последовательности видео
+        */
+        this.segments.onOrderChanged(() => this.renderRollBack());
     }
 
-    nextVideo() {
-        const order = this.videoSegments.getOrder();
-
-        const current = order.findIndex(id => id === this.lastIdVideoThatWasPlayed);
-
-        // if (this.incrementIdx === current + 1) return;
-
-        this.incrementIdx = current;
-
-        this.iWantToRender();
+    /*
+     ****
+     */
+    private getCurrentVideoSegmentById(videoId: string) {
+        return this.segments.getVideoSegmentById(videoId);
     }
 
-    nextIndex() {
-        this.incrementIdx += 1;
-        return this.incrementIdx;
+    private setCurrentPlayingVideoId(videoId: string) {
+        this.currentPlayingVideoId = videoId;
     }
 
-    whichVideoShouldIPutOnRender(): number {
-        if (this.status === 'pausing' || this.status === 'piss') {
-            return this.lastIdVideoThatWasPlayed;
-        }
+    /*
+     ***** Render
+     */
+    private async renderFirstFrameOfLeadingVideo(videoId: string) {
+        this.setCurrentPlayingVideoId(videoId);
 
-        const nextIdx = this.nextIndex();
-        console.log('---------- nextIdx', nextIdx);
-        const order = this.videoSegments.getOrder();
-        const videoId = order[nextIdx];
+        const segments = this.getCurrentVideoSegmentById(videoId);
+        const engine = segments.getEngine();
 
-        if (videoId == null) {
-            return;
-        }
+        engine.frameChannel((frame: VideoFrame) => {
+            this.queue.append(frame);
+            this.drawScene();
+        });
 
-        this.lastIdVideoThatWasPlayed = videoId;
-
-        console.log('---------------', this.lastIdVideoThatWasPlayed);
-
-        return videoId;
+        engine.decoder.decode(engine.chunksWorker.firstChunk);
+        await engine.decoder.flush();
     }
 
-    iWantToRender() {
-        console.log('iWantToRender FIRST status', this.status);
-        const videoId = this.whichVideoShouldIPutOnRender();
+    /*
+     ***** Render
+     */
+    private async renderPreviewFrameFromSelectedVideo(videoId: string, timestamp: number) {
+        const segment = this.getCurrentVideoSegmentById(videoId);
+        const engine = segment.getEngine();
 
-        if (videoId == null) return;
+        const currentFrameIdx = engine.chunksWorker.findClosestFrameIdxByTimestamp(timestamp);
+        const keyIdx = engine.chunksWorker.findKeyChunkByIndex(currentFrameIdx);
 
-        const videoItem = this.videoSegments.getItemById(videoId);
-        const api = this.storage.getVideoInstanceById(videoId);
+        const timestampPreviewFrame = engine.chunksWorker.chunks[currentFrameIdx].timestamp;
+        const chunks = engine.chunksWorker.slice(keyIdx, currentFrameIdx + 1);
 
-        this.setStatus('playing');
+        this.traces.setNewTrackTrace(videoId, { keyIdx, idx: currentFrameIdx });
 
-        this.startingRenderProcess(api, videoItem);
-    }
+        console.log('this.traces', this.traces)
 
-    resetRender() {
-        console.log('resetRender');
-        this.setStatus('pending');
-        this.incrementIdx = -1;
-        this.warForAllWithOutId();
-
-        if (this.lastPreview) {
-            this.lastPreview.close();
-            this.lastPreview = null;
-        }
-
-        const order = this.videoSegments.getOrder();
-
-        if (order.length > 0) {
-            this.renderFirstFrame(order[0]);
-        } else {
-            this.idle();
-        }
-    }
-
-    async startingRenderProcess(api: any, videoItem: any) {
-        console.log('----- videoItem', videoItem);
-
-        const decoder = api.getDecoder();
-
-        if (videoItem.status === 'slice') {
-            console.log('---------------> slice <---------------');
-
-            const range = videoItem.whereIsStart();
-            console.log('range', range);
-
-            const chunks = api.getVideoChunks().slice(range.start, range.end + 1);
-            console.log(chunks);
-
-            api.callback((frame: VideoFrame) => {
-                if (frame.timestamp >= this.previewTimestamp) {
-                    this.draw(frame);
-                }
-
-                frame.close();
-            });
-
-            for (let idx = 0; idx < chunks.length; idx += 1) {
-                if (this.status === 'piss' || this.status === 'pending') {
-                    return;
-                }
-
-                if (idx + range.start < range.currentFrame) {
-                    if (this.lastStatus === 'piss') {
-                        console.log('Key RENDER!!!!!!!!!!!');
-                        decoder.decode(chunks[idx]);
-                    }
-
-                    continue;
-                }
-
-                const chunk = chunks[idx];
-
-                videoItem.watchingMovement(chunk.type, idx + range.start);
-
-                if (this.status === 'pausing') {
-                    videoItem.setStatus(idx + range.start);
-                    return;
-                }
-
-                decoder.decode(chunk);
-                await new Promise(res => setTimeout(res, 1000 / 30));
-            }
-
-            await decoder.flush();
-        }
-
-        if (videoItem.status === 'full') {
-            console.log('---------------> full <---------------');
-
-            const range = videoItem.whereIsStart();
-            console.log('>>>>>>>>>>>>>>>>>>>>>>', range);
-
-            // let chunks = api.getVideoChunks();
-            let chunks = api.getVideoChunks().slice(range.start, range.end + 1);
-            console.log(chunks);
-            if (this.lastStatus === 'pausing') {
-                console.log('================');
-                // chunks = api.getVideoChunks().slice(range.currentFrameIdx, range.end + 1);
-            }
-
-            api.callback((frame: VideoFrame) => {
-                this.draw(frame);
-                frame.close();
-            });
-
-            for (let idx = 0; idx < chunks.length; idx += 1) {
-                if (this.status === 'piss' || this.status === 'pending') {
-                    return;
-                }
-
-                if (idx + range.start < range.currentFrame) continue;
-
-                const chunk = chunks[idx];
-
-                videoItem.watchingMovement(chunk.type, idx + range.start);
-
-                if (this.status === 'pausing') {
-                    videoItem.setStatus(idx + range.start);
-                    return;
-                }
-
-                decoder.decode(chunk);
-
-                await new Promise(res => setTimeout(res, 1000 / 30));
-            }
-
-            await decoder.flush();
-        }
-
-        this.nextVideo();
-    }
-
-    warForAllWithOutId() {
-        const order = this.videoSegments.getOrder();
-
-        for (const id of order) {
-            const seg = this.videoSegments.getItemById(id);
-            seg.war('full');
-            seg.reset();
-        }
-    }
-
-    warForAll(videoIdSplit: number) {
-        const order = this.videoSegments.getOrder();
-
-        for (const id of order) {
-            if (id === videoIdSplit) continue;
-            const seg = this.videoSegments.getItemById(id);
-            seg.war('full');
-            seg.reset();
-        }
-    }
-
-    async startingPreviewProcess(api: VideoStorageUnit, segment: any) {
-        const range = segment.whereIsStart();
-        const chunks = api.getVideoChunks().slice(range.start, range.currentFrame + 1);
-        const decoder = api.getDecoder();
-
-        let idx = 0;
-
-        api.callback((frame: VideoFrame) => {
-            if (frame.timestamp === this.previewTimestamp) {
-                this.previewDraw(frame);
+        engine.frameChannel((frame: VideoFrame) => {
+            if (timestampPreviewFrame === frame.timestamp) {
+                this.queue.append(frame);
+                this.drawScene();
             } else {
                 frame.close();
             }
         });
 
+        let idx = 0;
+
         for (const chunk of chunks) {
-            decoder.decode(chunk);
+            engine.decoder.decode(chunk);
             idx += 1;
         }
 
-        await decoder.flush();
-        // this.previewTimestamp = null;
+        await engine.decoder.flush();
     }
 
-    getImages() {
-        if (this.lastIdVideoThatWasPlayed == null) return [];
+    /*
+     ***** Render
+     */
+    private renderRollBack() {
+        this.setStatus('pending');
 
-        const imageSegments = this.imageSegments.getImagesByVideoId(this.lastIdVideoThatWasPlayed);
-        const positions = this.imageSegments.positions;
+        const order = this.segments.getDisplayOrder();
 
-        if (imageSegments && Array.isArray(imageSegments)) {
-            return imageSegments.map(segment => {
-                return { image: segment.image, position: positions.get(segment.id) };
-            });
+        if (order.length > 0) {
+            this.renderFirstFrameOfLeadingVideo(order[0]);
+        } else {
+            this.idle();
         }
 
-        return [];
+        this.traces.resetTraces();
     }
 
-    renderWithSavedPreview() {
-        this.draw(this.lastPreview);
+    /*
+     ***** Render
+     */
+    private renderFromLastSavedFrame() {
+        this.drawScene('last');
     }
 
-    async previewDraw(frame: VideoFrame) {
-        if (this.lastPreview !== null) {
-            this.lastPreview.close();
-            this.lastPreview = null;
+    /*
+     *****
+     */
+    private drawScene(whatFrame: WhatFrame = 'current') {
+        console.log(`%c currentPlayingVideoId ${this.currentPlayingVideoId}`, 'color: green;');
+
+        const images = this.segments.getImageSegmentsByVideoId(this.currentPlayingVideoId);
+        const imageFilter = this.segments.getFilterByVideoId(this.currentPlayingVideoId);
+
+        let frame = null;
+
+        if (whatFrame === 'last') {
+            frame = this.queue.lastDecodedFrame;
+        } else {
+            frame = this.queue.take();
         }
 
-        this.draw(frame);
-        this.lastPreview = frame;
+        // console.group('Draw Object');
+        // console.log('frame --------->', frame.timestamp);
+        // console.log('imageFilter --->', imageFilter);
+        // console.log('images -------->', images);
+        // console.groupEnd();
+
+        const drawingObject: ObjectDraw = { frame, images, appliedFilter: imageFilter };
+
+        this.canvas.draw(drawingObject);
     }
 
-    draw(frame: VideoFrame) {
-        const filter = this.getFilter();
-        const images = this.getImages();
-
-        this.canvas.draw(frame, images, filter);
-    }
-
-    getFilter() {
-        if (this.lastIdVideoThatWasPlayed == null) return null;
-        const videoSegment = this.videoSegments.getItemById(this.lastIdVideoThatWasPlayed);
-        return videoSegment.filter;
-    }
-
-    async updatePositionImageOnCanvas(imageId: number, position: ImagePosition) {
-        // this.setStatus('pausing');
-        this.imageSegments.changePositionForImage(imageId, position);
-        // const store = this.storage.getVideoInstanceById(this.lastIdVideoThatWasPlayed);
-        // const chunks = store.getVideoChunks();
-        // const seg = this.videoSegments.getItemById(this.lastIdVideoThatWasPlayed);
-        // const kIdx = seg.lastKeyFrameIdx;
-        // const LIdx = seg.lastFrameIdx;
-
-        // const decoder = store.getDecoder();
-
-        // store.callback((frame: VideoFrame) => {
-        //     if (frame.timestamp === chunks[LIdx].timestamp) {
-        //         this.draw(frame);
-        //     }
-        //     frame.close();
-        // });
-
-        // const ch = chunks.slice(kIdx, LIdx + 1);
-
-        // for (const c of ch) {
-        //     decoder.decode(c);
-        // }
-
-        // await decoder.flush();
-    }
-
-    iWantToPauseRender() {
-        // if (this.status === 'playing') {
-        this.setStatus('pausing');
-        // }
-    }
-
-    async renderFirstFrame(videoId: number) {
-        this.lastIdVideoThatWasPlayed = videoId;
-
-        const api = this.storage.getVideoInstanceById(videoId);
-        const firstChunk = api.getVideoChunks()[0];
-        const decoder = api.getDecoder();
-
-        api.callback((frame: VideoFrame) => {
-            this.previewDraw(frame);
-            frame.close();
-        });
-
-        decoder.decode(firstChunk);
-        await decoder.flush();
-    }
-
-    renderPreview(videoId: number, timestamp: number) {
-        this.setStatus('piss');
-
-        this.lastIdVideoThatWasPlayed = videoId;
-
-        const segment = this.videoSegments.getItemById(videoId);
-        const api = this.storage.getVideoInstanceById(videoId);
-
-        const currentChunks = api.getVideoChunks();
-
-        const currentFrameIdx = this.__findClosestFrame(currentChunks, timestamp);
-        const previousKeyIdx = this.__findByIndex(currentFrameIdx, currentChunks);
-
-        this.previewTimestamp = currentChunks[currentFrameIdx].timestamp;
-
-        segment.setNew(previousKeyIdx, currentFrameIdx);
-        segment.war('slice');
-
-        this.warForAll(videoId);
-
-        console.log({ previousKeyIdx, currentFrameIdx });
-
-        this.startingPreviewProcess(api, segment);
+    /*
+     *****
+     */
+    private setStatus(newStatus: EngineStatus) {
+        this.lastStatus = this.status;
+        this.status = newStatus;
     }
 
     idle() {
-        this.canvas.clear();
+        this.canvas.clearScene();
+        this.queue.clear();
     }
 
-    applyFilter(videoId: number, filter: Filters) {
-        // this.iWantToPauseRender();
+    /*
+     *****
+     */
 
-        this.videoSegments.applyFilterToSegment(videoId, filter);
+    showPreview(videoId: string, timestamp: number) {
+        console.log('showPreview', videoId);
+        this.setStatus('show-preview');
+        this.setCurrentPlayingVideoId(videoId);
 
-        if (this.status === 'piss') {
-            this.renderWithSavedPreview();
+        this.renderPreviewFrameFromSelectedVideo(videoId, timestamp);
+    }
+
+    /*
+     *****
+     */
+
+    private selectVideoIdThatHasAlreadyBeenSelected() {
+        return this.currentPlayingVideoId;
+    }
+
+    private selectVideoIdThatIsNextInOrder() {
+        const order = this.segments.getDisplayOrder();
+        const currentVideoIdIdx = order.findIndex(id => id === this.currentPlayingVideoId);
+        const nextVideoId = order[currentVideoIdIdx + 1];
+
+        if (nextVideoId) {
+            this.setCurrentPlayingVideoId(nextVideoId);
+            return nextVideoId;
+        }
+
+        return null;
+    }
+
+    /*
+     *****
+     */
+    start() {
+        if (this.status === 'playing') return
+
+        this.setStatus('playing');
+
+        if (this.currentPlayingVideoId == null) return;
+
+        const currentVideoId = this.selectVideoIdThatHasAlreadyBeenSelected();
+
+        this.renderMainFlow(currentVideoId);
+    }
+
+    pause() {
+        if (this.status !== 'pausing') {
+            this.setStatus('pausing');
         }
     }
 
-    setStatus(status: 'pending' | 'playing' | 'pausing' | 'piss') {
-        this.lastStatus = this.status;
-        this.status = status;
-    }
+    continue() {
+        console.log('CONTINUE', this.status, this.isPausing, this.isShowPreview);
+        if (this.isPausing || this.isShowPreview) return;
 
-    __findByIndex(idx: number, chunks: any) {
-        const chunk = chunks[idx];
+        const currentVideoId = this.selectVideoIdThatIsNextInOrder();
 
-        if (chunk && chunk.type === 'key') {
-            return idx;
+        if (currentVideoId == null) {
+            this.setStatus('pending');
+            return;
         }
 
-        let counter = idx - 1;
+        this.renderMainFlow(currentVideoId);
+    }
 
-        while (true) {
-            if (counter === 0) return 0;
+    async renderMainFlow(videoId: string) {
+        console.log('================renderMainFlow===================== videoId', videoId);
 
-            const c = chunks[counter];
+        const segments = this.getCurrentVideoSegmentById(videoId);
+        const trace = this.traces.getTrace(videoId);
 
-            if (c && c.type === 'key') {
-                return counter;
+        const traceStatus = trace.getStatus();
+        const engine = segments.getEngine();
+
+        if (traceStatus === 'fulled') {
+            await this.renderIfPlaybackStartsWithFulledVideo(engine, trace);
+        } else {
+            await this.renderIfPlaybackStartsWithSlicedVideo(engine, trace);
+        }
+
+        if (this.isPausing || this.isShowPreview) return;
+        this.continue();
+    }
+
+    get shouldPlaybackStop() {
+        return this.status === 'show-preview' || this.status === 'pending';
+    }
+
+    get isPausing() {
+        return this.status === 'pausing';
+    }
+
+    get isPending() {
+        return this.status === 'pending';
+    }
+
+    get isShowPreview() {
+        return this.status === 'show-preview';
+    }
+
+    async renderIfPlaybackStartsWithFulledVideo(engine: SegmentEngine, trace: Trace) {
+        const track = trace.lastProcessingTrack();
+        const chunks = engine.chunksWorker.slice(track.start, track.end + 1);
+
+        console.log(trace, trace.lastProcessingTrack());
+
+        console.log('---------------> full video <---------------');
+
+        engine.frameChannel((frame: VideoFrame) => {
+            this.queue.append(frame);
+            this.drawScene();
+        });
+
+        for (let idx = 0; idx < chunks.length; idx += 1) {
+            if (this.shouldPlaybackStop) return;
+            if (idx + track.start < track.past) continue;
+
+            const chunk = chunks[idx];
+
+            trace.watchingMovementTrace(chunk.type, idx + track.start);
+
+            if (this.isPausing) {
+                console.log('pausing');
+                trace.setLastTrackPont(idx + track.start);
+                return;
             }
 
-            counter -= 1;
+            engine.decoder.decode(chunk);
+            await new Promise(res => setTimeout(res, 1000 / 30));
         }
+
+        await engine.decoder.flush();
     }
 
-    __findClosestFrame(frames: any, targetTimelineTimestampMs: any) {
-        let closestFrame = null;
-        let closestDiff = Infinity;
-        let idx = 0;
-        let c = 0;
+    async renderIfPlaybackStartsWithSlicedVideo(engine: SegmentEngine, trace: Trace) {
+        const track = trace.lastProcessingTrack();
+        const chunks = engine.chunksWorker.slice(track.start, track.end + 1);
+        console.log(track)
+        const lastTimestampFrame = engine.chunksWorker.chunks[track.past].timestamp;
 
-        for (const frame of frames) {
-            const frameTimestampMs = frame.timestamp; // convertTimestampToMs(frame.timestamp, videoTimescale);
+        console.log('---------------> slice <---------------', lastTimestampFrame);
 
-            const timeDiff = Math.abs(targetTimelineTimestampMs - frameTimestampMs);
+        engine.frameChannel((frame: VideoFrame) => {
+            if (frame.timestamp > lastTimestampFrame) {
+                this.queue.append(frame);
+                this.drawScene();
+            } else {
+                frame.close();
+            }
+        });
 
-            if (timeDiff < closestDiff) {
-                closestDiff = timeDiff;
-                closestFrame = frame;
-                c = idx;
+        console.log('chunks', chunks)
+
+        for (let idx = 0; idx < chunks.length; idx += 1) {
+            if (this.shouldPlaybackStop) {
+                return
+            };
+
+            if (idx + track.start < track.past) {
+                if (this.lastStatus === 'show-preview') {
+                    engine.decoder.decode(chunks[idx]);
+                }
+
+                continue;
             }
 
-            idx += 1;
+            const chunk = chunks[idx];
+
+            trace.watchingMovementTrace(chunk.type, idx + track.start);
+
+            if (this.isPausing || this.isShowPreview) {
+                console.log('pausing');
+                trace.setLastTrackPont(idx + track.start);
+                return;
+            }
+
+            engine.decoder.decode(chunk);
+            await new Promise(res => setTimeout(res, 1000 / 30));
         }
 
-        return c;
+        await engine.decoder.flush();
     }
 }

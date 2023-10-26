@@ -1,5 +1,5 @@
 import { VideoResource } from './VideoResource';
-import { generateUUID } from '../../libs/generateUUID';
+import { generateId } from '../../libs/generateId';
 
 type VideoId = string;
 
@@ -24,7 +24,7 @@ export class VideoStorageUnits {
      */
     addVideoToStorage(buffer: ArrayBuffer): VideoStorageUnit {
         const videoResource = new VideoResource(buffer);
-        const videoId = generateUUID();
+        const videoId = generateId();
 
         this.videos.set(videoId, videoResource);
 

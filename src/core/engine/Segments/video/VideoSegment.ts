@@ -1,4 +1,4 @@
-import { Filters } from '@/core/multimedia-controller/types';
+import { ImageFilter } from '@/core/multimedia-controller/types';
 
 export class VideoSegment {
     id: number;
@@ -16,7 +16,7 @@ export class VideoSegment {
 
     position: number = null;
 
-    filter: Filters | null = null;
+    filter: ImageFilter | null = null;
 
     status: 'full' | 'slice';
 
@@ -81,7 +81,7 @@ export class VideoSegment {
         this.end = end;
     }
 
-    applyFilter(filter: Filters) {
+    applyFilter(filter: ImageFilter) {
         this.filter = filter;
     }
 }

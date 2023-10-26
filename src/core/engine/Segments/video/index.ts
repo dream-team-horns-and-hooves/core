@@ -1,5 +1,6 @@
-import { Filters } from '@/core/multimedia-controller/types';
+import { ImageFilter } from '@/core/multimedia-controller/types';
 import { VideoSegment } from './VideoSegment';
+import { EventEmitter } from '@/core/emitter';
 
 interface SetSegmentOptions {
     id: number;
@@ -7,6 +8,13 @@ interface SetSegmentOptions {
     timescale: number;
     countChunks: number;
 }
+
+type Events = {
+    'changed-order': void;
+    'added-video': void;
+};
+
+// const baseInfo = await storage.addVideoToStorage(payload.buffer);
 
 export class VideoSegments {
     segments: Map<number, VideoSegment> = new Map();
@@ -17,7 +25,9 @@ export class VideoSegments {
 
     dd: Map<number, boolean> = new Map();
 
-    constructor() {}
+    constructor() {
+        const e = new EventEmitter<Events>();
+    }
 
     setSegment(opts: SetSegmentOptions) {
         console.group();
@@ -73,7 +83,7 @@ export class VideoSegments {
         });
     }
 
-    applyFilterToSegment(videoId: number, filter: Filters) {
+    applyFilterToSegment(videoId: number, filter: ImageFilter) {
         const segment = this.getItemById(videoId);
         segment.applyFilter(filter);
     }
