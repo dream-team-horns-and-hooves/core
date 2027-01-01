@@ -1,5 +1,5 @@
 import { VideoResource } from './VideoResource';
-import { generateId } from '../../libs/generateId';
+import { generateId } from '@/libs/generateId';
 
 type VideoId = string;
 

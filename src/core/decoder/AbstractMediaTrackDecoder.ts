@@ -1,7 +1,7 @@
 import { EventEmitter } from '@/core/emitter';
 
-import type { VideoDecoderOptions, DecodedFramesResult, GettingSamplesStatus } from '../types/decoder';
-import { Demuxer } from '../demuxer';
+import type { VideoDecoderOptions, DecodedFramesResult, GettingSamplesStatus } from '@/core/types/decoder';
+import { Demuxer } from '@/core/demuxer';
 
 type Events = {
     'demuxing-complete': void;

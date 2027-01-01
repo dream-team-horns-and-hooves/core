@@ -1,1 +1,1 @@
-export { Demuxer } from './Demuxer';
+export * from './Demuxer';

@@ -13,7 +13,7 @@ const WorkerEvent = {
 
 export type Quality = '1080р' | '720р' | '480р';
 
-export type ImageFilter = 'grayscale' | 'sepia' | 'none';
+export type ImageFilter = 'grayscale' | 'sepia' | 'invert' | 'brightness' | 'darken' | 'none';
 
 export type ImagePosition = 'top' | 'right' | 'bottom' | 'left' | 'center';
 
@@ -129,8 +129,8 @@ const ClientEvent = {
 export type ClientEventTypes = keyof typeof ClientEvent;
 
 /**/
-interface RenderVideoFragmentEventPayload {
-    id: number;
+export interface RenderVideoFragmentEventPayload {
+    id: string;
     duration: number;
     timescale: number;
     start: number;
@@ -153,7 +153,7 @@ export type RenderImageFragmentEvent = CustomEvent<
 
 /**/
 export interface RecalculateTimeEventPayload {
-    times: [number, number][];
+    times: [string, number][];
 }
 
 export type RecalculateTimeEvent = CustomEvent<(typeof ClientEvent)['RECALCULATE_TIME'], RecalculateTimeEventPayload>;

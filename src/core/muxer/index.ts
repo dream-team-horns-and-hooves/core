@@ -1,1 +1,1 @@
-export { Muxer } from './Muxer';
+export * from './Muxer';

@@ -1,4 +1,4 @@
-import { MediaDecoder } from '../media/MediaDecoder';
+import { MediaDecoder } from '@/core/media/MediaDecoder';
 
 export class VideoResource {
     mediaProcessor: MediaDecoder;

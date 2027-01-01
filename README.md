@@ -1,18 +1,17 @@
 # ClipCraft Core
 
-The video engine behind ClipCraft, a browser video editor. It reads MP4 files, decodes them with WebCodecs and draws the preview on an OffscreenCanvas, all inside a Web Worker.
+The video engine behind ClipCraft, a browser video editor. It reads MP4 files, decodes them with WebCodecs, draws the preview on an OffscreenCanvas and exports the result to MP4, all inside a Web Worker.
 
-> Development continued in [template-project](https://github.com/dream-team-horns-and-hooves/template-project), where the engine and the interface were merged. Look there for the finished editor, including MP4 export.
+> The finished editor is [template-project](https://github.com/dream-team-horns-and-hooves/template-project). It includes this repository and the interface from [client](https://github.com/dream-team-horns-and-hooves/client) as Git submodules.
 
 ## What it does
 
 - Splits MP4 files into tracks with mp4box
 - Plays several clips in sequence and seeks to any frame
 - Hides clips and recalculates their start times
-- Applies grayscale and sepia filters
+- Applies filters: grayscale, sepia, invert, brighten or darken
 - Draws images over a clip in one of five positions
-
-Export is not connected in this repository: `export()` sends the command, but the worker ignores it.
+- Exports the timeline to MP4 (H.264, 30 fps) in 1080p, 720p or 480p
 
 ## Usage
 
@@ -30,6 +29,10 @@ controller.onRenderVideoSegment(({ id }) => {
 });
 
 controller.addVideo(await file.arrayBuffer());
+
+// Export: the worker returns the finished MP4 file as an ArrayBuffer
+controller.onFinish(({ buffer }) => saveFile(new Blob([buffer], { type: 'video/mp4' })));
+controller.export();
 ```
 
 | Method | Purpose |
@@ -38,10 +41,11 @@ controller.addVideo(await file.arrayBuffer());
 | `play`, `pause`, `preview` | Control playback or show a single frame |
 | `applyFilter`, `changeImagePosition` | Change how a clip looks |
 | `switchVisibility` | Hide or show a clip |
+| `export`, `onFinish` | Build an MP4 file and receive it |
 
 ## Development
 
-You need Node.js 18 and a browser with WebCodecs support, such as Chrome or Edge.
+You need Node.js 18 or newer and a browser with WebCodecs support, such as Chrome or Edge.
 
 ```bash
 npm install
@@ -57,7 +61,7 @@ This opens the demo page from `example/` on port 8080. `npm run build` compiles 
 | `src/core/multimedia-controller` | Public API and worker message types |
 | `src/core/engine` | Playback, clip order, preview rendering |
 | `src/core/demuxer`, `src/core/decoder` | Reading and decoding MP4 |
-| `src/core/encoder`, `src/core/muxer`, `src/core/export` | Early work on export |
+| `src/core/builder`, `src/core/encoder`, `src/core/muxer` | Export to MP4 |
 | `src/modules/BL` | Code of the demo page |
 
 ## Team

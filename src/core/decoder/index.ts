@@ -1,1 +1,1 @@
-export { Decoder } from './Decoder';
+export * from './Decoder';

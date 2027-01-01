@@ -1,2 +1,2 @@
-export { URLLoader } from "./URLLoader";
-export { FileLoader } from "./FileLoader";
+export * from "./URLLoader";
+export * from "./FileLoader";

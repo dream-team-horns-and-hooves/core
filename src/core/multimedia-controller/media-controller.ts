@@ -2,19 +2,17 @@ import type {
     ClientEventTypes,
     WorkerEventTypes,
     ClientEvents,
-    ImagePosition,
     Quality,
     AddImageEvent,
     ImagePositionEvent,
     FinishTimeEvent,
-} from './types';
-import type { PreviewEventPayload, FilterEventPayload } from './types';
-import type {
+    PreviewEventPayload,
+    FilterEventPayload,
     RenderVideoFragmentEvent,
     RecalculateTimeEvent,
     RenderImageFragmentEvent,
     PlaybackTimeEvent,
-} from './types';
+} from '@/core';
 
 type ClientCallback<T> = (payload: T) => void;
 
@@ -25,7 +23,7 @@ export class MultimediaController {
     private initialized: boolean = false;
 
     constructor() {
-        this.worker = new Worker(new URL('../../core/engine/worker.ts', import.meta.url));
+        this.worker = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
 
         this.worker.onmessage = (event: MessageEvent<ClientEvents>) => {
             const { type, payload } = event.data;
@@ -84,7 +82,7 @@ export class MultimediaController {
         this.sendMessageToWorker('EXPORT', { quality });
     }
 
-    public switchVisibility(videoId: number) {
+    public switchVisibility(videoId: string) {
         this.sendMessageToWorker('SWITCH_VISIBILITY_STATE', { videoId });
     }
 

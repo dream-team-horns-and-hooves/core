@@ -13,6 +13,7 @@ export function singleton<T extends new (...args: any[]) => any>(constructor: T)
                 return instance;
             }
 
+            // @ts-ignore
             instance = new constructor(...args);
             return instance;
         }

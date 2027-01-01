@@ -1,3 +1,3 @@
-export { Store } from './Store';
-export { VideoResource } from './VideoResource';
-export { VideoStorageUnits } from './VideoStorageUnits';
+export * from './Store';
+export * from './VideoResource';
+export * from './VideoStorageUnits';

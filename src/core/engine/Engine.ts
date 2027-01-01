@@ -3,7 +3,7 @@ import type { PreviewCanvas } from './Preview';
 import { ImageFilter, ImagePosition } from '../multimedia-controller/types';
 
 import type { Segments } from './Segments';
-import { ObjectDraw } from './Preview/PreviewCanvas';
+import { ObjectDraw } from '@/core/engine/Preview';
 import { SegmentEngine, VideoSegmentInfo } from './Segments/Segments';
 
 interface Options {

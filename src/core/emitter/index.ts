@@ -1,1 +1,1 @@
-export { EventEmitter } from './Emitter';
+export * from './Emitter';

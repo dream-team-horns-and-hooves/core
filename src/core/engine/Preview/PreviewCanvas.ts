@@ -1,7 +1,6 @@
 import { ImageFilter, ImagePosition } from '@/core/multimedia-controller/types';
 
-import { getImageFilterFn } from './libs/imageFilters';
-import { getCoordinatesByPosition } from './libs/imagePositions';
+import { getImageFilterFn, getCoordinatesByPosition } from './libs';
 
 export interface ObjectDraw {
     frame: VideoFrame;
@@ -23,6 +22,7 @@ export class PreviewCanvas {
      */
     linkTo(canvas: OffscreenCanvas) {
         this.canvas = canvas;
+        // @ts-ignore
         this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
 
         this.width = this.canvas.width;

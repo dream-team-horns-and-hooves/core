@@ -1,5 +1,5 @@
-import { Decoder } from '../decoder';
-import type { MediaInfo, DecodedVideoFramesResultFn, DecodedAudioFramesResultFn } from '../types/decoder';
+import { Decoder } from '@/core/decoder';
+import type { MediaInfo, DecodedVideoFramesResultFn, DecodedAudioFramesResultFn } from '@/core/types/decoder';
 
 /**
  * Представляет собой декодер мультимедийных данных для обработки видео- и аудио-потоков.

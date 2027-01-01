@@ -1,1 +1,1 @@
-export { Segments } from './Segments';
+export * from './Segments';

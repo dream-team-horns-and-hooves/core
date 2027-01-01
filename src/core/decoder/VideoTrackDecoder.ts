@@ -1,8 +1,8 @@
-import { Demuxer } from '../demuxer';
+import { Demuxer } from '@/core/demuxer';
 import { AbstractMediaTrackDecoder } from './AbstractMediaTrackDecoder';
 
-import type { VideoSample, DecodedVideoFrame, VideoDecoderOptions, GettingSamplesStatus } from '../types/decoder';
-import type { VideoTrackInfo } from '../types/demuxer';
+import type { VideoSample, DecodedVideoFrame, VideoDecoderOptions, GettingSamplesStatus } from '@/core/types/decoder';
+import type { VideoTrackInfo } from '@/core/types/demuxer';
 
 const sleep = async (ms: number) => await new Promise(res => setTimeout(res, ms));
 

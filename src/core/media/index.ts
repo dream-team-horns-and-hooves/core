@@ -1,1 +1,1 @@
-export { MediaDecoder } from './MediaDecoder';
+export * from './MediaDecoder';

@@ -1,1 +1,1 @@
-export { PreviewCanvas } from './PreviewCanvas';
+export * from './PreviewCanvas';

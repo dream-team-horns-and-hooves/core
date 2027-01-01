@@ -1,5 +1,5 @@
 import { IUrlLoaderEngine } from '@/core/types/loader';
-import axios from 'axios';
+// import axios from 'axios';
 import { readVideoFileAsBuffer } from '@/libs/readVideoFileAsBuffer';
 
 /**
@@ -18,7 +18,7 @@ export class URLLoader implements IUrlLoaderEngine {
     async fetchData() {
         try {
             //CORS blocks request
-            this.file = await axios.get(this.url);
+            this.file = await fetch(this.url);
             this.ready = true;
         } catch (e) {
             console.log(e);
