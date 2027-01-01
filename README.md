@@ -62,4 +62,4 @@ This opens the demo page from `example/` on port 8080. `npm run build` compiles 
 
 ## Team
 
-[BehemothOz](https://github.com/BehemothOz), [SergeyKrasnolobov](https://github.com/SergeyKrasnolobov), [CptMerkury](https://github.com/CptMerkury)
+[BehemothOz](https://github.com/BehemothOz), [SergeyKrasnolobov](https://github.com/SergeyKrasnolobov), [CptMerkury](https://github.com/CptMerkury), [Misinin](https://github.com/Misinin)
