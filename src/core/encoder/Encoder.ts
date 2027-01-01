@@ -44,6 +44,8 @@ export class Encoder {
         console.log('finish');
 
         await this.videoEncoder.flush();
+        this.videoEncoder.close();
+
         const buffer = this.muxer.finish();
 
         return buffer;

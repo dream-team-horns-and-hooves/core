@@ -73,9 +73,20 @@ export class Builder {
         await this.encoder.initialize(this.config);
 
         this.scene.createScene(this.config.width, this.config.height);
-        this.finalPosition = this.order.length;
+        this.resetProgress();
 
         this.build();
+    }
+
+    /**
+     * Сбрасывает счетчики, чтобы каждый экспорт начинался с первого видео и нулевого кадра.
+     */
+    private resetProgress() {
+        this.position = 0;
+        this.finalPosition = this.order.length;
+        this.frameCounter = 0;
+        this.totalCount = 0;
+        this.currentVideoId = null;
     }
 
     build() {
