@@ -2,7 +2,7 @@
 
 The video engine behind ClipCraft, a browser video editor. It reads MP4 files, decodes them with WebCodecs, draws the preview on an OffscreenCanvas and exports the result to MP4, all inside a Web Worker.
 
-> The finished editor is [template-project](https://github.com/dream-team-horns-and-hooves/template-project). It includes this repository and the interface from [client](https://github.com/dream-team-horns-and-hooves/client) as Git submodules.
+> The finished editor is [clip-craft](https://github.com/dream-team-horns-and-hooves/clip-craft). It includes this repository and the interface from [client](https://github.com/dream-team-horns-and-hooves/client) as Git submodules.
 
 ## What it does
 
